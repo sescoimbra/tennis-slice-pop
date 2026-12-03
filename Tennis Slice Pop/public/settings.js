@@ -1,8 +1,19 @@
 (function () {
   'use strict';
+  const i18n = window.TennisSlicePopI18n;
+  const { t } = i18n;
   const anchor = document.getElementById('settingsAnchor');
   const trigger = document.getElementById('settingsBtn');
   const menu = document.getElementById('settingsMenu');
+  const languageDialog = document.getElementById('languageDialog');
+  const languageButtons = languageDialog.querySelectorAll('[data-language]');
+  function syncLanguage() {
+    document.getElementById('settingsLanguageState').textContent = i18n.language.toUpperCase();
+    document.getElementById('settingsLanguageFlag').setAttribute('href', `#flag-${i18n.language}`);
+    for (const button of languageButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.language === i18n.language));
+    }
+  }
   const audio = document.getElementById('settingsAudio');
   const audioState = document.getElementById('settingsAudioState');
   const music = document.getElementById('settingsMusic');
@@ -18,20 +29,20 @@
     audio.disabled = typeof window.TennisSlicePopGame?.toggleSound !== 'function';
     const enabled = Boolean(window.TennisSlicePopGame?.soundOn);
     audio.setAttribute('aria-checked', String(enabled));
-    audioState.textContent = enabled ? 'ON' : 'OFF';
+    audioState.textContent = enabled ? t('enabled') : t('disabled');
   }
   function syncVibration() {
     const supported = Boolean(window.TennisSlicePopGame?.hapticsSupported) && typeof window.TennisSlicePopGame?.toggleHaptics === 'function';
     vibration.disabled = !supported;
     const enabled = supported && Boolean(window.TennisSlicePopGame?.hapticsOn);
     vibration.setAttribute('aria-checked', String(enabled));
-    vibrationState.textContent = !supported ? 'INDISPONÍVEL' : enabled ? 'ON' : 'OFF';
+    vibrationState.textContent = !supported ? t('unavailable') : enabled ? t('enabled') : t('disabled');
   }
   function syncMusic() {
     music.disabled = typeof window.TennisSlicePopGame?.toggleMusic !== 'function';
     const enabled = Boolean(window.TennisSlicePopGame?.musicOn);
     music.setAttribute('aria-checked', String(enabled));
-    musicState.textContent = enabled ? 'ON' : 'OFF';
+    musicState.textContent = enabled ? t('enabled') : t('disabled');
   }
   function close(restoreFocus = false) {
     menu.hidden = true;
@@ -92,6 +103,17 @@
     syncVibration();
   });
   window.addEventListener('slice-pop:haptics-changed', syncVibration);
+  document.getElementById('settingsLanguage').addEventListener('click', () => showInfo('languageDialog'));
+  for (const button of languageButtons) {
+    button.addEventListener('click', () => i18n.select(button.dataset.language));
+  }
+  window.addEventListener('slice-pop:language-changed', () => {
+    syncLanguage();
+    syncAudio();
+    syncMusic();
+    syncVibration();
+  });
+  syncLanguage();
   document.getElementById('settingsPrivacy').addEventListener('click', () => showInfo('privacyDialog'));
   document.getElementById('settingsAbout').addEventListener('click', () => showInfo('aboutDialog'));
   document.querySelectorAll('[data-settings-close]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));

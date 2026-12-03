@@ -1,10 +1,11 @@
 (function (root) {
   'use strict';
+  const { t } = root.TennisSlicePopI18n;
   const storageKey = 'slice-pop-surface';
   const surfaces = Object.freeze({
-    clay: { name: 'TERRA BATIDA', color: '#6d3829', description: 'Terracota quente. Linhas de cal. Espírito de clube.' },
-    hard: { name: 'SINTÉTICO', color: '#193e46', description: 'Azul profundo. Contornos nítidos. Energia de torneio.' },
-    grass: { name: 'RELVA', color: '#24432f', description: 'Verde natural. Faixas de relva. Elegância de court.' },
+    clay: { name: 'clayName', color: '#6d3829', description: 'clayDescription' },
+    hard: { name: 'hardName', color: '#193e46', description: 'hardDescription' },
+    grass: { name: 'grassName', color: '#24432f', description: 'grassDescription' },
   });
   let current = 'clay';
   try {
@@ -20,9 +21,9 @@
     document.querySelectorAll('[data-surface-option]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.surfaceOption === current));
     });
-    document.querySelectorAll('[data-court-name]').forEach(label => { label.textContent = surface.name; });
+    document.querySelectorAll('[data-court-name]').forEach(label => { label.textContent = t(surface.name); });
     const description = document.getElementById('surfaceDescription');
-    if (description) description.textContent = surface.description;
+    if (description) description.textContent = t(surface.description);
   }
   function select(surface) {
     if (!Object.hasOwn(surfaces, surface)) return false;
@@ -30,6 +31,11 @@
     paint();
     try { localStorage.setItem(storageKey, current); } catch (e) { /* Keep the selection for this session. */ }
     return true;
+  }
+  function showLobby() {
+    document.getElementById('courtSelectScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.remove('hidden');
+    document.getElementById('playBtn')?.focus({ preventScroll: true });
   }
   function mount() {
     document.querySelectorAll('[data-surface-option]').forEach(button => {
@@ -55,16 +61,16 @@
       enter.dataset.courtBound = 'true';
       enter.addEventListener('click', () => {
         root.TennisSlicePopGame?.enterCourt?.();
-        document.getElementById('courtSelectScreen').classList.add('hidden');
-        document.getElementById('startScreen').classList.remove('hidden');
-        document.getElementById('playBtn')?.focus({ preventScroll: true });
+        if (root.TennisSlicePopLobby) root.TennisSlicePopLobby.enterCourt();
+        else showLobby();
       });
     }
     paint();
   }
+  root.addEventListener('slice-pop:language-changed', paint);
   // Apply saved colours in the head, before the first paint. No game RNG is used.
   paint();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
   else mount();
-  root.TennisSlicePopCourt = Object.freeze({ select, mount, get surface() { return current; } });
+  root.TennisSlicePopCourt = Object.freeze({ select, mount, showLobby, get surface() { return current; } });
 })(globalThis);

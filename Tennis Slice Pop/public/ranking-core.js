@@ -1,6 +1,7 @@
 /* Shared rules and the adapter boundary. No backend credentials live here. */
 (function (root) {
   'use strict';
+  const { LocalisedError } = root.TennisSlicePopI18n;
   const RULES_VERSION = 'slice-pop-v1';
 
   function lisbonDay(date = new Date()) {
@@ -12,7 +13,7 @@
   }
 
   async function practiceChallenge(date = new Date()) {
-    if (!root.crypto?.subtle) throw new Error('Abre o jogo por HTTPS para preparar o desafio diário. O jogo livre continua disponível.');
+    if (!root.crypto?.subtle) throw new LocalisedError('challengeNeedsHttps');
     const day = lisbonDay(date);
     const bytes = new TextEncoder().encode(`slice-pop:daily:${day}:${RULES_VERSION}`);
     const hash = await root.crypto.subtle.digest('SHA-256', bytes);
@@ -23,7 +24,7 @@
     if (!challenge || !/^\d{4}-\d{2}-\d{2}$/.test(challenge.day) ||
         !Number.isInteger(challenge.seed) || challenge.seed < 0 || challenge.seed > 0xFFFFFFFF ||
         challenge.rules_version !== RULES_VERSION) {
-      throw new Error('Este desafio precisa de uma versão atualizada do jogo.');
+      throw new LocalisedError('challengeVersion');
     }
     return challenge;
   }
@@ -31,7 +32,7 @@
   function normalizeNickname(value) {
     const nickname = value.normalize('NFKC').trim();
     if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(nickname)) {
-      throw new Error('Usa 3 a 20 letras, números, _ ou -, sem espaços.');
+      throw new LocalisedError('invalidNickname');
     }
     return nickname;
   }
@@ -47,7 +48,7 @@
     const authAvailable = Boolean(adapter) && adapter.authAvailable !== false;
     async function call(method, input) {
       if (!adapter || typeof adapter[method] !== 'function') {
-        throw new Error('As entradas no ranking abrem em breve. Podes continuar a treinar.');
+        throw new LocalisedError('rankedEntriesSoon');
       }
       // Bound a stalled adapter so it cannot leave the lobby blocked indefinitely.
       let timer;
@@ -55,7 +56,7 @@
         return await Promise.race([
           Promise.resolve().then(() => adapter[method](input)),
           new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error('A ligação demorou demasiado. Tenta novamente.')), 15000);
+            timer = setTimeout(() => reject(new LocalisedError('connectionTimeout')), 15000);
           }),
         ]);
       } finally { clearTimeout(timer); }

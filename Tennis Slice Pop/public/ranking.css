@@ -9,14 +9,8 @@ button:disabled { cursor: default; opacity: .45; }
 .text-button { border: 0; background: none; color: var(--led-cyan); font: 600 11px var(--font-cond); letter-spacing: 1px; cursor: pointer; padding: 8px 0; }
 #startScreen .big-title { font-size: clamp(32px, 10vw, 46px); margin-top: 10px; }
 #startScreen .rules { margin-bottom: 14px; gap: 6px; }
-.guest-note { margin: 10px 22px 16px; color: var(--muted); font-size: 12px; }
-.daily-card { margin: 0 22px 6px; padding: 14px; border-radius: 10px; border: 1px solid var(--sb-edge); background: var(--panel-inset); text-align: left; }
-.daily-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.daily-date { color: var(--led-green); font: 12px var(--font-led); }
-.daily-title { margin-top: 9px; color: var(--paper); font: 700 14px var(--font-display); line-height: 1.45; }
 .daily-caption { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.5; overflow-wrap: anywhere; }
-.daily-play { display: flex; width: 100%; justify-content: space-between; align-items: center; padding: 9px 0 0; border: 0; border-top: 1px solid var(--sb-edge); background: none; color: var(--led-green); font: 600 12px var(--font-cond); letter-spacing: 1px; cursor: pointer; }
-.daily-play span, .btn-ranking span { font-size: 19px; line-height: 1; }
+.btn-ranking span { font-size: 19px; line-height: 1; }
 .btn-ranking { display: flex; justify-content: space-between; align-items: center; color: var(--led-cyan); border-color: var(--sb-edge); letter-spacing: 1px; }
 #rulesBtn { border: 0; margin-top: 0; padding-bottom: 0; font-size: 10px; }
 .ranking-result { padding: 14px 22px 16px; border-top: 1px solid var(--sb-edge); background: var(--panel-raised); }
@@ -43,6 +37,13 @@ button:disabled { cursor: default; opacity: .45; }
 .ranking-table td:nth-child(1) { text-align: left; color: var(--muted); font-size: 12px; }
 .ranking-table td:nth-child(2) { text-align: left; color: var(--paper); font: 500 14px var(--font-cond); }
 .ranking-table td:nth-child(4) { color: var(--led-cyan); }
+.ranking-table .ranking-current-player > td {
+  color: var(--ball); background: color-mix(in srgb, var(--ball) 13%, transparent);
+}
+.ranking-table .ranking-current-player > td:first-child {
+  box-shadow: inset 3px 0 var(--ball); padding-inline-start: 7px;
+}
+.ranking-table .ranking-current-player-outside > td { border-top: 2px solid var(--ball); }
 .ranking-empty { margin: 20px 22px; padding: 15px 0 24px; text-align: center; }
 .empty-court { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 16px; border: 1px solid var(--sb-edge); border-radius: 13px; color: var(--led-green); background: var(--panel-raised); font: 26px var(--font-led); }
 .ranking-empty h3 { font: 600 18px var(--font-cond); color: var(--paper); }
@@ -56,7 +57,7 @@ button:disabled { cursor: default; opacity: .45; }
 .account-intro { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
 .availability-note { border: 1px solid #5a4b22; background: #282416; color: #efcf80; border-radius: 8px; padding: 12px; margin-bottom: 18px; font-size: 12px; line-height: 1.6; }
 .google-button { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; padding: 12px 8px; border: 1px solid #a8b8ae; border-radius: 8px; background: #e8f0eb; color: #122019; font: 600 13px var(--font-cond); letter-spacing: .7px; cursor: pointer; }
-.google-button span { font: 700 19px system-ui, sans-serif; }
+.google-button > [aria-hidden] { font: 700 19px system-ui, sans-serif; }
 .auth-divider { display: flex; align-items: center; gap: 10px; margin: 19px 0; color: var(--muted); font-size: 10px; letter-spacing: 1px; }
 .auth-divider::before, .auth-divider::after { content: ''; height: 1px; flex: 1; background: var(--sb-edge); }
 .auth-mode { margin-bottom: 16px; }
@@ -70,18 +71,16 @@ button:disabled { cursor: default; opacity: .45; }
 .account-status { padding: 0 22px; margin-top: 14px; color: var(--led-amber); font-size: 13px; line-height: 1.6; }
 .account-status:empty { display: none; }
 .profile-play { background: var(--led-green); }
-.sign-out, .guest-return { display: block; margin: 12px auto; }
+.sign-out { display: block; margin: 12px auto; }
 .delete-account { display: block; margin: 12px auto; }
 .delete-confirm { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sb-edge); }
 .delete-confirm .privacy-note { margin: 0 0 14px; }
 .delete-confirm .text-button { display: block; margin: 8px auto; }
-.guest-return { margin: 14px auto 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (max-height: 740px) {
   #startScreen .lobby-topline { padding-top: 10px; }
   #startScreen .big-title { font-size: 32px; }
   #startScreen .tagline { margin-bottom: 10px; }
-  #startScreen .daily-card { padding: 11px 14px; }
   #startScreen .best { margin-top: 8px; margin-bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

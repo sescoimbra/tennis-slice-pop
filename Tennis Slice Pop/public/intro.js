@@ -28,7 +28,9 @@
     content.forEach((node, index) => { node.inert = inertBefore[index]; });
     window.dispatchEvent?.(new Event('slice-pop:intro-finished'));
     if (intro.contains(document.activeElement)) {
-      document.getElementById('enterCourtBtn')?.focus({ preventScroll: true });
+      const lobby = document.getElementById('startScreen');
+      const entry = lobby && !lobby.classList.contains('hidden') ? 'playBtn' : 'enterCourtBtn';
+      document.getElementById(entry)?.focus({ preventScroll: true });
     }
   }
   function revealLogo() {

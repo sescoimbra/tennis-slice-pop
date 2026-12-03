@@ -1,17 +1,21 @@
 (function () {
   'use strict';
+  const i18n = window.TennisSlicePopI18n;
+  const { t, LocalisedError } = i18n;
   const core = window.TennisSlicePopRanking;
   const client = core.createClient(window.TennisSlicePopRankingAdapter);
+  const leaderboardLimit = 20;
   // Keep the shared target separate from new free-play rounds.
   const friendChallenge = window.TennisSlicePopGame.challenge;
   const el = id => document.getElementById(id);
-  let player = null;
+  let player;
+  let checkingSession = true;
+  let accountFromEntry = false;
   let period = 'day';
   let competition = 'daily';
   let activeMatch = null;
   let pendingResult = null;
   let lastPlay = { mode: 'free', ranked: false };
-  let selectedMode = 'free';
   let dailyReady = false;
   let starting = false;
   let submitting = false;
@@ -24,8 +28,28 @@
   let handledAuthReturn = false;
   let playerRequest = 0;
   let deletingAccount = false;
+  const formatDay = (day, options) => new Intl.DateTimeFormat(i18n.language, {
+    timeZone: 'UTC', ...options,
+  }).format(new Date(day));
   const online = () => navigator.onLine !== false;
-  const errorText = error => error instanceof Error ? error.message : 'Não foi possível concluir o pedido. Tenta novamente.';
+  const errorText = error => error instanceof LocalisedError ? error.message : t('genericError');
+
+  // Keep validation in the selected language even when the browser uses another locale.
+  for (const form of el('accountDialog').querySelectorAll('form')) {
+    form.noValidate = true;
+    form.addEventListener('submit', event => {
+      const field = [...form.querySelectorAll('input')].find(input => input.willValidate && !input.validity.valid);
+      if (!field) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const { valueMissing, typeMismatch, patternMismatch } = field.validity;
+      el('accountStatus').textContent = patternMismatch ? t('deleteRequired')
+        : valueMissing ? t('requiredField')
+        : typeMismatch ? t('invalidEmail')
+        : t('fieldLength', { min: field.minLength, max: field.maxLength });
+      field.focus();
+    });
+  }
 
   function openDialog(id) {
     for (const dialog of document.querySelectorAll('.ranking-dialog[open]')) dialog.close();
@@ -34,37 +58,60 @@
   function closeDialogs() {
     for (const dialog of document.querySelectorAll('.ranking-dialog[open]')) dialog.close();
   }
+  function resultAction() {
+    if (client.available && online() && (player || !client.authAvailable)) return 'leaderboard';
+    if (player) return 'account';
+    if (player === null && client.authAvailable && online()) return 'login';
+    return null;
+  }
+  function renderResultAction() {
+    const button = el('resultRankingBtn');
+    const action = resultAction();
+    const labels = {
+      leaderboard: 'viewRankings',
+      account: 'myAccountAction',
+      login: client.available ? 'loginToRank' : 'login',
+    };
+    button.classList.toggle('hidden', action === null);
+    button.textContent = action ? `${t(labels[action])} ↗` : '';
+  }
   function renderPlayer() {
-    const accountLabel = player?.nickname ? 'Conta de ' + player.nickname : player ? 'A minha conta' : 'Login';
+    const menuLabel = player ? (player.nickname || t('myAccount')) : checkingSession ? t('checkingSession')
+      : player === null ? t('loginTitle') : t('accountUnavailableTitle');
+    const accountLabel = player?.nickname ? t('namedAccount', { name: player.nickname }) : menuLabel;
     el('accountBtn').setAttribute('aria-label', accountLabel);
     el('accountBtn').title = accountLabel;
-    el('playerNote').textContent = player?.nickname ? `Olá, ${player.nickname}. O court espera por ti.` : 'Sem conta. Sem esperar. Só jogar.';
-    el('competeBtn').textContent = client.available && player ? 'JOGAR PARA O RANKING' : (player ? 'A MINHA CONTA' : 'LOGIN / SIGN UP');
+    el('accountBtn').disabled = checkingSession;
+    el('courtEntryLoginBtn').disabled = checkingSession;
+    el('accountMenuLabel').textContent = menuLabel;
+    el('competeBtn').textContent = client.available && player ? t('playRanked') : (player ? t('myAccountAction') : t('loginSignup'));
     el('signInView').classList.toggle('hidden', Boolean(player) || recoveryMode);
     el('profileView').classList.toggle('hidden', !player || recoveryMode);
     el('recoveryView').classList.toggle('hidden', !recoveryMode);
-    el('accountTitle').textContent = recoveryMode ? 'Reset Password' : player ? 'O teu lugar no court' : authMode === 'signup' ? 'Sign Up' : authMode === 'reset' ? 'Reset Password' : 'Login';
+    el('accountTitle').textContent = recoveryMode ? t('resetTitle') : player ? t('profileTitle') : authMode === 'signup' ? t('signupTitle') : authMode === 'reset' ? t('resetTitle') : t('loginTitle');
     el('rankedPlayBtn').disabled = !client.available || !player?.nickname || starting;
     el('rankedPlayBtn').classList.toggle('hidden', !client.available);
     el('profileRankingNote').classList.toggle('hidden', client.available);
     el('rankingNickname').value = player?.nickname || '';
-    el('rankingNickname').readOnly = Boolean(player?.nickname);
+    el('rankingNickname').disabled = Boolean(player?.nickname);
     el('nicknameForm').querySelector('button').classList.toggle('hidden', Boolean(player?.nickname));
-    el('nicknameHelp').textContent = player?.nickname ? 'O teu nickname é definitivo e não pode ser alterado.' : '3–20 letras, números, _ ou -. Depois de guardares, não pode ser alterado.';
+    el('nicknameHelp').textContent = player?.nickname ? t('fixedNickname') : t('nicknameHelp');
     const authDisabled = !client.authAvailable || !online() || authBusy;
     for (const id of ['googleSignInBtn', 'emailSignInBtn', 'authResetBtn', 'authLoginMode', 'authSignUpMode', 'savePasswordBtn', 'deleteAccountBtn']) el(id).disabled = authDisabled;
     el('signOutBtn').disabled = !client.authAvailable || authBusy;
-    el('confirmDeleteAccountBtn').disabled = authDisabled || el('deleteAccountText').value !== 'APAGAR';
+    const deleteKeyword = t('deleteKeyword');
+    el('deleteAccountText').maxLength = deleteKeyword.length;
+    el('confirmDeleteAccountBtn').disabled = authDisabled || el('deleteAccountText').value !== deleteKeyword;
     el('cancelDeleteAccountBtn').disabled = deletingAccount;
-    el('accountDialog').querySelector('.guest-return').disabled = deletingAccount;
+    el('accountBackBtn').disabled = deletingAccount;
     el('deleteAccountForm').setAttribute('aria-busy', String(deletingAccount));
     if (!player || recoveryMode) setDeleteConfirmation(false);
     el('nicknameForm').querySelector('button').disabled = authDisabled;
     el('rankingRefreshBtn').classList.toggle('hidden', !client.available || !online());
     el('authAvailability').classList.toggle('hidden', client.authAvailable && online());
     el('authAvailability').textContent = online()
-      ? 'As contas estão temporariamente indisponíveis. Podes continuar a jogar livremente.'
-      : 'Estás offline. Podes jogar livremente e fazer Login quando tiveres ligação.';
+      ? t('accountUnavailable')
+      : t('accountOffline');
     el('authLoginMode').setAttribute('aria-pressed', String(authMode !== 'signup'));
     el('authSignUpMode').setAttribute('aria-pressed', String(authMode === 'signup'));
     el('authPasswordField').classList.toggle('hidden', authMode === 'reset');
@@ -76,11 +123,11 @@
     el('rankingPassword').autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
     el('rankingPasswordConfirm').disabled = authMode !== 'signup';
     el('rankingPasswordConfirm').required = authMode === 'signup';
-    el('emailSignInBtn').textContent = authMode === 'signup' ? 'SIGN UP' : authMode === 'reset' ? 'RESET PASSWORD' : 'LOGIN';
+    el('emailSignInBtn').textContent = authMode === 'signup' ? t('signup') : authMode === 'reset' ? t('resetPassword') : t('login');
     el('authResetBtn').classList.toggle('hidden', authMode === 'reset');
     el('emailSignInForm').setAttribute('aria-busy', String(authBusy));
     el('passwordRecoveryForm').setAttribute('aria-busy', String(authBusy));
-    el('accountDialog').querySelector('.guest-return').textContent = 'VOLTAR AO COURT';
+    renderResultAction();
   }
   async function refreshPlayer() {
     const request = ++playerRequest;
@@ -89,50 +136,51 @@
       if (request !== playerRequest) return;
       player = result;
     }
-    catch (error) { el('accountStatus').textContent = errorText(error); }
+    catch (error) {
+      if (request !== playerRequest) return;
+      el('accountStatus').textContent = errorText(error);
+    }
     if (request !== playerRequest) return;
+    checkingSession = false;
     const state = window.TennisSlicePopRankingAdapter?.state;
     recoveryMode = Boolean(state?.recovery && player);
-    renderPlayer();
-    if (recoveryMode || (!handledAuthReturn && (state?.returned || state?.error))) {
+    const authReturn = !handledAuthReturn && (state?.returned || state?.error);
+    if (authReturn) {
       handledAuthReturn = true;
-      showAccount(state?.error || (recoveryMode ? 'Confirma a tua nova palavra-passe.' : player ? 'Login concluído. Bem-vindo ao court.' : 'O link não permitiu fazer Login. Tenta novamente.'));
+      accountFromEntry = !el('courtSelectScreen').classList.contains('hidden');
+    }
+    renderPlayer();
+    if (player && !recoveryMode && !(authReturn && state?.error) &&
+        (accountFromEntry || el('courtEntryDialog').open)) {
+      enterLobby();
+    } else if (recoveryMode || authReturn) {
+      showAccount(state?.error || (recoveryMode ? t('confirmNewPassword') : player ? t('loggedIn') : t('loginLinkFailed')));
     }
   }
-  function renderMode() {
-    el('freeModeBtn').setAttribute('aria-pressed', String(selectedMode === 'free'));
-    el('dailyPlayBtn').setAttribute('aria-pressed', String(selectedMode === 'daily'));
-    el('dailyDetails').classList.toggle('hidden', selectedMode !== 'daily');
+  function renderPlayAvailability() {
     el('playBtn').disabled = starting;
-    el('dailyStartBtn').disabled = starting || !dailyReady;
+    el('dailyPlayBtn').disabled = starting || !dailyReady;
     el('challengeBanner').disabled = starting;
-    el('playBtn').setAttribute('aria-label', 'Jogar livremente');
-  }
-  function selectMode(mode) {
-    selectedMode = mode;
-    renderMode();
+    el('playBtn').setAttribute('aria-label', t('playFreeLabel'));
   }
   async function refreshDaily() {
     const request = ++dailyRequest;
     dailyReady = false;
-    el('dailyPlayBtn').disabled = true;
-    renderMode();
+    el('dailyCaption').textContent = t('preparingDaily');
+    renderPlayAvailability();
     try {
       const challenge = client.available && online()
         ? await client.getDailyChallenge() : await core.practiceChallenge();
       if (request !== dailyRequest) return;
       displayedDay = challenge.day;
-      el('dailyDate').textContent = `${challenge.day.slice(8)}.${challenge.day.slice(5, 7)}`;
-      const caption = !online() ? 'Treino offline. Não entra nas classificações.'
-        : client.available ? 'Desafio aberto. Treina ou faz Login para competir.' : 'Treino diário. As classificações abrem em breve.';
+      const caption = !online() ? t('dailyOffline')
+        : client.available ? t('dailyOpen') : t('dailyPractice');
       el('dailyCaption').textContent = caption;
       dailyReady = true;
-      el('dailyPlayBtn').disabled = starting;
-      renderMode();
+      renderPlayAvailability();
     } catch (error) {
       if (request !== dailyRequest) return;
-      if (selectedMode === 'daily') selectMode('free');
-      el('dailyCaption').textContent = 'O desafio está indisponível. O jogo livre continua à tua espera.';
+      el('dailyCaption').textContent = t('dailyUnavailable');
     }
   }
 
@@ -143,42 +191,62 @@
     el('rankingEmptyText').textContent = text;
     el('rankingDialog').setAttribute('aria-busy', String(loading));
   }
+  function appendRankingRow(fragment, row, rank, currentRank) {
+    const tr = document.createElement('tr');
+    const isCurrentPlayer = rank === currentRank;
+    tr.classList.toggle('ranking-current-player', isCurrentPlayer);
+    tr.classList.toggle('ranking-current-player-outside', isCurrentPlayer && rank > leaderboardLimit);
+    [rank, row.nickname, row.score, row.max_rally].forEach((value, index) => {
+      const td = document.createElement('td');
+      td.textContent = String(value ?? '—');
+      if (isCurrentPlayer && index === 1) {
+        const label = document.createElement('span');
+        label.classList.add('sr-only');
+        label.textContent = ` · ${t('rankingYou')}`;
+        td.appendChild(label);
+      }
+      tr.appendChild(td);
+    });
+    fragment.appendChild(tr);
+  }
   async function loadLeaderboard() {
     const request = ++boardRequest;
     const day = core.lisbonDay();
-    el('rankingContext').textContent = `${period === 'day' ? day.split('-').reverse().join('.') : day.slice(0, 7).split('-').reverse().join('.')} · Hora de Lisboa · Melhor partida por jogador`;
+    el('rankingContext').textContent = formatDay(day, period === 'day'
+      ? { day: 'numeric', month: 'long', year: 'numeric' }
+      : { month: 'long', year: 'numeric' });
     if (!online()) {
-      emptyBoard('Fora de rede. Dentro do jogo.', 'Liga-te à internet para consultar as classificações. Podes continuar a treinar.');
+      emptyBoard(t('rankingOfflineTitle'), t('rankingOfflineBody'));
       return;
     }
     if (!client.available) {
-      emptyBoard('A primeira época está a chegar.', 'Estamos a preparar as classificações. Treina o teu rally e regressa para marcar o teu lugar.');
+      emptyBoard(t('rankingSoonTitle'), t('rankingSoonBody'));
       return;
     }
-    emptyBoard('A consultar o marcador…', 'A procurar as melhores partidas.', true);
+    emptyBoard(t('rankingLoadingTitle'), t('rankingLoadingBody'), true);
     try {
-      const rows = await client.getLeaderboard({ period, mode: competition, limit: 50, rules_version: core.RULES_VERSION });
+      const response = await client.getLeaderboard({
+        period, mode: competition, limit: leaderboardLimit, rules_version: core.RULES_VERSION,
+      });
       if (request !== boardRequest) return;
-      if (!Array.isArray(rows)) throw new Error('Não foi possível carregar a classificação.');
+      const rows = Array.isArray(response) ? response : response?.rows;
+      if (!Array.isArray(rows)) throw new LocalisedError('rankingLoadError');
+      const currentPlayer = response.current_player;
+      const currentRank = Number.isSafeInteger(currentPlayer?.rank) && currentPlayer.rank > 0 ? currentPlayer.rank : null;
       el('rankingDialog').setAttribute('aria-busy', 'false');
       if (!rows.length) {
-        emptyBoard('O primeiro lugar está livre.', 'Ainda não há partidas neste período. Faz Login e estreia este court.');
+        emptyBoard(t('rankingEmptyTitle'), t('rankingEmptyBody'));
         return;
       }
       const fragment = document.createDocumentFragment();
-      rows.slice(0, 50).forEach((row, index) => {
-        const tr = document.createElement('tr');
-        [index + 1, row.nickname, row.score, row.max_rally].forEach(value => {
-          const td = document.createElement('td');
-          td.textContent = String(value ?? '—');
-          tr.appendChild(td);
-        });
-        fragment.appendChild(tr);
+      rows.slice(0, leaderboardLimit).forEach((row, index) => {
+        appendRankingRow(fragment, row, index + 1, currentRank);
       });
+      if (currentRank > leaderboardLimit) appendRankingRow(fragment, currentPlayer, currentRank, currentRank);
       el('rankingRows').replaceChildren(fragment);
       el('rankingEmpty').classList.add('hidden');
     } catch (error) {
-      if (request === boardRequest) emptyBoard('O marcador fez uma pausa.', errorText(error));
+      if (request === boardRequest) emptyBoard(t('rankingErrorTitle'), errorText(error));
     }
   }
   function showRankings() {
@@ -188,35 +256,66 @@
   function showAccount(message = '') {
     el('accountStatus').textContent = message;
     renderPlayer();
-    el('rankedPlayBtn').textContent = competition === 'daily' ? 'COMPETIR NO DESAFIO DO DIA' : 'COMPETIR NO JOGO LIVRE';
+    el('rankedPlayBtn').textContent = competition === 'daily' ? t('rankedDaily') : t('rankedFree');
     openDialog('accountDialog');
+  }
+  function enterLobby() {
+    accountFromEntry = false;
+    closeDialogs();
+    window.TennisSlicePopCourt.showLobby();
+  }
+  function enterCourt() {
+    if (recoveryMode) {
+      accountFromEntry = true;
+      showAccount(t('confirmNewPassword'));
+    } else if (player) {
+      enterLobby();
+    } else {
+      openDialog('courtEntryDialog');
+    }
+  }
+  function closeCourtEntry() {
+    el('courtEntryDialog').close();
+    el('enterCourtBtn').focus({ preventScroll: true });
+  }
+  function backFromAccount() {
+    if (deletingAccount) return;
+    if (!accountFromEntry) {
+      el('accountDialog').close();
+    } else if (!player && !authBusy && authMode !== 'login') {
+      setAuthMode('login');
+      el('authLoginMode').focus({ preventScroll: true });
+    } else {
+      accountFromEntry = false;
+      openDialog('courtEntryDialog');
+      el('courtEntryLoginBtn').focus({ preventScroll: true });
+    }
   }
 
   async function play(mode = 'free', ranked = false, friend = false) {
     if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !friendChallenge)) return;
     if (ranked && (!player || !player.nickname)) { showAccount(); return; }
-    if (ranked && !client.available) { showAccount('As classificações estão em preparação. Podes continuar a jogar livremente.'); return; }
+    if (ranked && !client.available) { showAccount(t('rankingUnavailable')); return; }
     if (ranked && pendingResult) {
-      showAccount('Envia primeiro o resultado pendente no ecrã de fim. Podes continuar a jogar livremente.');
+      showAccount(t('submitFirst'));
       return;
     }
     // Unlock audio inside the player's gesture, before seed/session requests.
     window.TennisSlicePopGame.prepareAudio?.();
     starting = true;
-    renderMode();
+    renderPlayAvailability();
     el('rankedPlayBtn').disabled = true;
-    el('dailyPlayBtn').disabled = true;
     try {
       let seed = friend ? friendChallenge.seed : window.TennisSlicePopGame.createSeed();
       let session = null;
       if (ranked) {
-        if (!online()) throw new Error('Precisas de ligação para iniciar uma partida de ranking.');
-        el('accountStatus').textContent = 'A reservar o teu lugar no court…';
+        if (!online()) throw new LocalisedError('rankedOffline');
+        el('accountStatus').textContent = t('reservingMatch');
         session = await client.startMatch(mode);
         if (!session || typeof session.session_id !== 'string' || !session.session_id ||
             session.rules_version !== core.RULES_VERSION || !Number.isInteger(session.seed) ||
             session.seed < 0 || session.seed > 0xFFFFFFFF) {
-          throw new Error('Não foi possível preparar esta partida. Tenta novamente.');
+          throw new LocalisedError('matchSetupError');
         }
         seed = session.seed;
       } else if (mode === 'daily') {
@@ -236,8 +335,7 @@
     } finally {
       starting = false;
       el('rankedPlayBtn').disabled = !client.available || !player?.nickname;
-      el('dailyPlayBtn').disabled = !dailyReady;
-      renderMode();
+      renderPlayAvailability();
     }
   }
 
@@ -246,19 +344,19 @@
     submitting = true;
     const pending = pendingResult;
     el('retrySubmitBtn').classList.add('hidden');
-    el('submissionStatus').textContent = 'A enviar a tua partida…';
+    el('submissionStatus').textContent = t('sendingResult');
     try {
       const receipt = await client.submitMatch(pending.sessionId, pending.result);
-      if (!receipt || receipt.accepted !== true) throw new Error('O servidor ainda não confirmou o resultado. Tenta enviar novamente.');
+      if (!receipt || receipt.accepted !== true) throw new LocalisedError('resultUnconfirmed');
       pendingResult = null;
-      el('submissionStatus').textContent = 'Resultado aceite. O teu lugar no court está marcado.';
-      el('resultRankingBtn').textContent = 'VER CLASSIFICAÇÕES ↗';
+      el('submissionStatus').textContent = t('resultAccepted');
     } catch (error) {
       el('submissionStatus').textContent = errorText(error);
       el('retrySubmitBtn').classList.remove('hidden');
     } finally { submitting = false; }
   }
 
+  window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; });
   window.addEventListener('slice-pop:round-ended', event => {
     el('retrySubmitBtn').classList.add('hidden');
     if (activeMatch) {
@@ -266,24 +364,33 @@
       activeMatch = null;
       submitPending();
     } else if (pendingResult) {
-      el('submissionStatus').textContent = 'A partida anterior ainda tem um resultado por enviar. O teu treino ficou guardado como recorde local.';
+      el('submissionStatus').textContent = t('previousPending');
       el('retrySubmitBtn').classList.remove('hidden');
     } else {
-      el('submissionStatus').textContent = `${event.detail.mode === 'daily' ? 'Treino do Desafio do Dia' : 'Partida livre'} · ${Math.round(event.detail.duration_ms / 1000)}s.`;
-      el('resultRankingBtn').textContent = 'LOGIN PARA O RANKING ↗';
+      el('submissionStatus').textContent = `${event.detail.mode === 'daily' ? t('dailyPracticeResult') : t('freeResult')} · ${Math.round(event.detail.duration_ms / 1000)}s.`;
     }
+    renderResultAction();
   });
   window.TennisSlicePopLobby = Object.freeze({
+    enterCourt,
     play: () => play('free'),
     challenge: () => play('free', false, true),
     replay: () => play(lastPlay.mode, lastPlay.ranked, lastPlay.friend),
   });
   el('rankingBtn').addEventListener('click', showRankings);
   el('accountBtn').addEventListener('click', () => showAccount());
-  el('dailyStartBtn').addEventListener('click', () => play('daily'));
-  el('freeModeBtn').addEventListener('click', () => selectMode('free'));
-  el('dailyPlayBtn').addEventListener('click', () => selectMode('daily'));
-  renderMode();
+  el('courtEntryLoginBtn').addEventListener('click', () => {
+    if (checkingSession) return;
+    accountFromEntry = true;
+    setAuthMode('login');
+    showAccount();
+  });
+  el('courtEntryGuestBtn').addEventListener('click', enterLobby);
+  el('courtEntryBackBtn').addEventListener('click', closeCourtEntry);
+  el('courtEntryDialog').addEventListener('cancel', event => { event.preventDefault(); closeCourtEntry(); });
+  el('accountBackBtn').addEventListener('click', backFromAccount);
+  el('dailyPlayBtn').addEventListener('click', () => { if (dailyReady) play('daily'); });
+  renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
   el('rankingMode').addEventListener('change', () => { competition = el('rankingMode').value; loadLeaderboard(); });
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
@@ -295,8 +402,13 @@
   el('competeBtn').addEventListener('click', () => showAccount());
   el('rankedPlayBtn').addEventListener('click', () => play(competition, true));
   el('resultRankingBtn').addEventListener('click', () => {
-    if (lastPlay.ranked) showRankings();
-    else showAccount('Esta partida foi de treino. Faz Login para começares uma nova partida para o ranking.');
+    const action = resultAction();
+    if (action === 'leaderboard') showRankings();
+    if (action === 'account') showAccount();
+    if (action === 'login') {
+      setAuthMode('login');
+      showAccount(client.available ? t('practiceResultNote') : '');
+    }
   });
   el('retrySubmitBtn').addEventListener('click', submitPending);
   function clearPasswords() {
@@ -306,13 +418,13 @@
     if (authBusy) return;
     authMode = mode;
     clearPasswords();
-    el('accountStatus').textContent = mode === 'reset' ? 'Indica o email da tua conta para receberes um link de recuperação.' : '';
+    el('accountStatus').textContent = mode === 'reset' ? t('resetInstructions') : '';
     renderPlayer();
   }
   async function authAction(action, allowOffline = false) {
     if (authBusy || !client.authAvailable || (!allowOffline && !online())) return;
     authBusy = true;
-    el('accountStatus').textContent = 'A ligar ao clube…';
+    el('accountStatus').textContent = t('connecting');
     renderPlayer();
     try { await action(); }
     catch (error) { el('accountStatus').textContent = errorText(error); }
@@ -332,47 +444,47 @@
     const email = el('rankingEmail').value.trim();
     const password = el('rankingPassword').value;
     if (authMode === 'signup' && password !== el('rankingPasswordConfirm').value) {
-      el('accountStatus').textContent = 'As palavras-passe não coincidem.';
+      el('accountStatus').textContent = t('passwordMismatch');
       return;
     }
     await authAction(async () => {
       if (authMode === 'reset') {
         await client.resetPassword(email);
-        el('accountStatus').textContent = 'Se existir uma conta com este email, receberás um link para recuperar a palavra-passe. Confirma também o spam.';
+        el('accountStatus').textContent = t('resetSent');
       } else if (authMode === 'signup') {
         const result = await client.signUp(email, password);
         clearPasswords();
         await refreshPlayer();
-        el('accountStatus').textContent = result.signedIn ? 'Sign Up concluído. Bem-vindo ao court.' : 'Verifica o teu email para confirmar a conta. Se já tiveres conta, faz Login ou recupera a palavra-passe. Confirma também o spam.';
+        el('accountStatus').textContent = result.signedIn ? t('signedUp') : t('checkEmail');
       } else {
         await client.signInEmail(email, password);
         clearPasswords();
         await refreshPlayer();
-        el('accountStatus').textContent = 'Login concluído. Bem-vindo ao court.';
+        el('accountStatus').textContent = t('loggedIn');
       }
     });
   });
   el('passwordRecoveryForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (el('newPassword').value !== el('newPasswordConfirm').value) {
-      el('accountStatus').textContent = 'As palavras-passe não coincidem.';
+      el('accountStatus').textContent = t('passwordMismatch');
       return;
     }
     await authAction(async () => {
       await client.updatePassword(el('newPassword').value);
       clearPasswords();
       await refreshPlayer();
-      el('accountStatus').textContent = 'Palavra-passe atualizada. Já podes voltar ao court.';
+      el('accountStatus').textContent = t('passwordUpdated');
     });
   });
   el('nicknameForm').addEventListener('submit', async event => {
     event.preventDefault();
-    if (player?.nickname) { el('accountStatus').textContent = 'O teu nickname é definitivo e não pode ser alterado.'; return; }
+    if (player?.nickname) { el('accountStatus').textContent = t('fixedNickname'); return; }
     const nickname = el('rankingNickname').value;
     await authAction(async () => {
       player = await client.saveNickname(nickname);
       renderPlayer();
-      el('accountStatus').textContent = 'Nickname confirmado. Este é o teu nome definitivo no court.';
+      el('accountStatus').textContent = t('nicknameSaved');
     });
   });
   el('signOutBtn').addEventListener('click', async () => {
@@ -384,7 +496,7 @@
       clearPasswords();
       el('rankingEmail').value = '';
       renderPlayer();
-      el('accountStatus').textContent = 'Logoff concluído. Podes continuar a jogar como convidado.';
+      el('accountStatus').textContent = t('loggedOut');
     }, true);
   });
   function setDeleteConfirmation(visible) {
@@ -403,30 +515,40 @@
     if (!deletingAccount) setDeleteConfirmation(false);
   });
   el('deleteAccountText').addEventListener('input', () => {
-    el('confirmDeleteAccountBtn').disabled = authBusy || !online() || el('deleteAccountText').value !== 'APAGAR';
+    el('confirmDeleteAccountBtn').disabled = authBusy || !online() || el('deleteAccountText').value !== t('deleteKeyword');
   });
   el('deleteAccountForm').addEventListener('submit', async event => {
     event.preventDefault();
-    if (!player || el('deleteAccountText').value !== 'APAGAR') return;
+    if (!player || el('deleteAccountText').value !== t('deleteKeyword')) return;
     await authAction(async () => {
       deletingAccount = true;
-      el('accountStatus').textContent = 'A apagar a conta…';
+      el('accountStatus').textContent = t('deletingAccount');
       renderPlayer();
       try {
-        await client.deleteAccount(el('deleteAccountText').value);
+        // The server confirmation token predates the localised form.
+        await client.deleteAccount('APAGAR');
         ++playerRequest;
         player = null;
         recoveryMode = false;
         clearPasswords();
         el('rankingEmail').value = '';
         setDeleteConfirmation(false);
-        el('accountStatus').textContent = 'Conta apagada. Podes continuar a jogar livremente.';
+        el('accountStatus').textContent = t('accountDeleted');
       } finally { deletingAccount = false; }
     });
   });
-  el('accountDialog').addEventListener('cancel', event => { if (deletingAccount) event.preventDefault(); });
+  el('accountDialog').addEventListener('cancel', event => {
+    if (deletingAccount || accountFromEntry) { event.preventDefault(); backFromAccount(); }
+  });
   el('accountDialog').addEventListener('close', () => { clearPasswords(); setDeleteConfirmation(false); });
-  window.addEventListener('slice-pop:auth-changed', refreshPlayer);
+  window.addEventListener('slice-pop:language-changed', () => {
+    renderPlayer();
+    refreshDaily();
+  });
+  window.addEventListener('slice-pop:auth-changed', async () => {
+    await refreshPlayer();
+    if (el('rankingDialog').open) loadLeaderboard();
+  });
   window.addEventListener('online', () => { refreshPlayer(); refreshDaily(); if (el('rankingDialog').open) loadLeaderboard(); });
   window.addEventListener('offline', () => { renderPlayer(); refreshDaily(); if (el('rankingDialog').open) loadLeaderboard(); });
   document.addEventListener('visibilitychange', () => {

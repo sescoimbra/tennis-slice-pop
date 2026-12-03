@@ -1,30 +1,31 @@
 /* Supabase Auth adapter. Ranking writes remain disabled until a server validates them. */
 (function (root) {
   'use strict';
+  const { LocalisedError } = root.TennisSlicePopI18n;
   function authError(error) {
     const messages = {
-      invalid_credentials: 'Email ou palavra-passe incorretos.',
-      email_not_confirmed: 'Confirma primeiro o teu email através do link que recebeste.',
-      user_already_exists: 'Não foi possível concluir o Sign Up. Tenta fazer Login ou recuperar a palavra-passe.',
-      email_exists: 'Não foi possível concluir o Sign Up. Tenta fazer Login ou recuperar a palavra-passe.',
-      signup_disabled: 'O Sign Up está temporariamente indisponível.',
-      provider_disabled: 'O Login com Google está temporariamente indisponível.',
-      weak_password: 'Escolhe uma palavra-passe mais forte, com pelo menos 8 caracteres.',
-      same_password: 'Escolhe uma palavra-passe diferente da anterior.',
-      over_email_send_rate_limit: 'Foram pedidos demasiados emails. Aguarda um pouco e tenta novamente.',
-      over_request_rate_limit: 'Demasiadas tentativas. Aguarda um pouco e tenta novamente.',
-      email_address_not_authorized: 'O envio de emails ainda está em configuração. Podes fazer Login com Google.',
-      email_address_invalid: 'Confirma se o endereço de email está correto.',
-      otp_expired: 'Este link expirou ou já foi utilizado. Pede um novo link.',
-      flow_state_expired: 'Este link expirou. Repete o Login ou a recuperação.',
-      session_not_found: 'A sessão terminou. Faz Login novamente.',
+      invalid_credentials: 'invalidCredentials',
+      email_not_confirmed: 'emailNotConfirmed',
+      user_already_exists: 'existingEmail',
+      email_exists: 'existingEmail',
+      signup_disabled: 'signupDisabled',
+      provider_disabled: 'googleDisabled',
+      weak_password: 'weakPassword',
+      same_password: 'samePassword',
+      over_email_send_rate_limit: 'emailLimit',
+      over_request_rate_limit: 'requestLimit',
+      email_address_not_authorized: 'emailNotReady',
+      email_address_invalid: 'invalidEmail',
+      otp_expired: 'expiredLink',
+      flow_state_expired: 'expiredFlow',
+      session_not_found: 'sessionExpired',
     };
-    if (messages[error?.code]) return new Error(messages[error.code]);
-    if (error?.name === 'AuthSessionMissingError') return new Error(messages.session_not_found);
+    if (Object.hasOwn(messages, error?.code)) return new LocalisedError(messages[error.code]);
+    if (error?.name === 'AuthSessionMissingError') return new LocalisedError(messages.session_not_found);
     if (error?.name === 'AuthRetryableFetchError' || error instanceof TypeError) {
-      return new Error('Não foi possível ligar. Verifica a ligação à internet e tenta novamente.');
+      return new LocalisedError('connectionFailed');
     }
-    return new Error('Não foi possível concluir o pedido. Tenta novamente ou usa outro método de Login.');
+    return new LocalisedError('authFailed');
   }
   function createAdapter(createClient, config) {
     const landing = new URL(root.location.href);
@@ -83,7 +84,7 @@
     }
     function validPassword(password) {
       if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
-        throw new Error('Usa uma palavra-passe com 8 a 128 caracteres.');
+        throw new LocalisedError('passwordLength');
       }
       return password;
     }
@@ -132,8 +133,8 @@
         const normalized = root.TennisSlicePopRanking.normalizeNickname(nickname);
         // The database trigger independently enforces this, including concurrent/direct API writes.
         const existing = player((await request('getUser')).user);
-        if (!existing) throw new Error('Faz Login antes de escolheres o nickname.');
-        if (existing.nickname) throw new Error('O teu nickname é definitivo e não pode ser alterado.');
+        if (!existing) throw new LocalisedError('nicknameNeedsLogin');
+        if (existing.nickname) throw new LocalisedError('fixedNickname');
         const data = await request('updateUser', { data: { nickname: normalized } });
         return player(data.user);
       },
@@ -145,14 +146,14 @@
         rememberRecovery(false);
       },
       async deleteAccount({ confirmation }) {
-        if (confirmation !== 'APAGAR') throw new Error('Escreve APAGAR para confirmar.');
+        if (confirmation !== 'APAGAR') throw new LocalisedError('deleteRequired');
         await ready;
         let result;
         try { result = await client.rpc('tennis_slice_pop_delete_account', { confirmation }); }
-        catch (_) { throw new Error('Não foi possível confirmar a eliminação. Verifica a ligação e tenta novamente.'); }
+        catch (_) { throw new LocalisedError('deleteConnection'); }
         if (result.error || result.data !== true) {
-          if (result.error?.code === 'PGRST202') throw new Error('A eliminação de conta ainda está em preparação. Tenta mais tarde.');
-          throw new Error('Não foi possível confirmar a eliminação da conta. Tenta novamente.');
+          if (result.error?.code === 'PGRST202') throw new LocalisedError('deleteUnavailable');
+          throw new LocalisedError('deleteFailed');
         }
         // Account deletion is already committed. A failed revocation must not report it as failed.
         try { await client.auth.signOut({ scope: 'local' }); } catch (_) {}

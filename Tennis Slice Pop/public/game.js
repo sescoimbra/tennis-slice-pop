@@ -7,9 +7,11 @@
 'use strict';
 
 // ---------- Configuração ----------
+const { t, LocalisedError } = window.TennisSlicePopI18n;
 const CONFIG = {
   holes: 9,
   roundTime: 60,
+  challengesPerRound: 3,
   frenzyStart: 10,
   spawnMin: 620,
   spawnMinFrenzy: 320,
@@ -31,7 +33,7 @@ const CONFIG = {
 };
 
 const RANKS = [
-  { min: 0,    label: 'Caloiro' },
+  { min: 0,    label: null },
   { min: 80,   label: 'Club Player' },
   { min: 180,  label: 'Baseline Boss' },
   { min: 320,  label: 'Ace Machine' },
@@ -137,6 +139,8 @@ const bestVal = $('bestVal');
 const challengeBanner = $('challengeBanner');
 const challengeText = $('challengeText');
 const shareHint = $('shareHint');
+const matchActionBtn = $('matchActionBtn');
+const matchDialog = $('matchDialog');
 
 // ---------- Áudio procedural ----------
 const Sfx = {
@@ -256,7 +260,7 @@ const Feedback = {
     label.classList.remove('is-visible');
     void label.offsetWidth;
     label.classList.add('is-visible');
-    $('feedbackStatus').textContent = 'ACE! Mais dois segundos.';
+    $('feedbackStatus').textContent = t('aceFeedback');
     this.aceTimer = setTimeout(() => {
       label.classList.remove('is-visible');
       $('feedbackStatus').textContent = '';
@@ -273,64 +277,12 @@ const Feedback = {
   },
 };
 
-// ---------- Bolas SVG ----------
-// Bola de ténis clássica: amarelo-esverdeado com costura branca recortada dentro do círculo
-const BALL_SVG = `
-<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="ballG" cx="0.38" cy="0.32" r="0.75">
-      <stop offset="0" stop-color="#eeff66"/>
-      <stop offset="0.6" stop-color="#d6ff2e"/>
-      <stop offset="1" stop-color="#9bbb00"/>
-    </radialGradient>
-    <clipPath id="ballClip"><circle cx="50" cy="50" r="44"/></clipPath>
-  </defs>
-  <circle cx="50" cy="50" r="46" fill="url(#ballG)" stroke="#5a6b00" stroke-width="2.5"/>
-  <g clip-path="url(#ballClip)">
-    <path d="M20 28 C30 42 30 58 20 72" fill="none" stroke="#f6fff4" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M80 28 C70 42 70 58 80 72" fill="none" stroke="#f6fff4" stroke-width="4.5" stroke-linecap="round"/>
-  </g>
-  <ellipse cx="38" cy="32" rx="12" ry="7" fill="rgba(255,255,255,0.45)" transform="rotate(-30 38 32)"/>
-</svg>`;
-
-// ACE: bola dourada com costuras e identificacao central
-const ACE_SVG = `
-<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="aceG" cx="0.4" cy="0.32" r="0.8">
-      <stop offset="0" stop-color="#fff6c2"/>
-      <stop offset="0.5" stop-color="#ffd23f"/>
-      <stop offset="1" stop-color="#f4a300"/>
-    </radialGradient>
-    <clipPath id="aceClip"><circle cx="50" cy="50" r="43"/></clipPath>
-  </defs>
-  <circle cx="50" cy="50" r="44" fill="url(#aceG)" stroke="#7a4a00" stroke-width="2.5"/>
-  <g clip-path="url(#aceClip)">
-    <path d="M20 28 C30 42 30 58 20 72" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-    <path d="M80 28 C70 42 70 58 80 72" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-  </g>
-  <ellipse cx="38" cy="32" rx="11" ry="6" fill="rgba(255,255,255,0.6)" transform="rotate(-30 38 32)"/>
-  <text x="50" y="50" font-family="Unbounded, sans-serif" font-size="15" font-weight="900" fill="#7a4a00" text-anchor="middle" dominant-baseline="central">ACE</text>
-</svg>`;
-
-// OUT: bola vermelha com aviso
-const OUT_SVG = `
-<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="outG" cx="0.4" cy="0.32" r="0.8">
-      <stop offset="0" stop-color="#ff8a8a"/>
-      <stop offset="0.6" stop-color="#ff3b3b"/>
-      <stop offset="1" stop-color="#9c0e17"/>
-    </radialGradient>
-    <clipPath id="outClip"><circle cx="50" cy="50" r="45"/></clipPath>
-  </defs>
-  <circle cx="50" cy="50" r="46" fill="url(#outG)" stroke="#5a0309" stroke-width="2.5"/>
-  <g clip-path="url(#outClip)">
-    <path d="M20 28 C30 42 30 58 20 72" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
-    <path d="M80 28 C70 42 70 58 80 72" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
-  </g>
-  <text x="50" y="50" font-family="Unbounded, sans-serif" font-size="15" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">OUT</text>
-</svg>`;
+// Felt artwork is shared between the game board and the rules.
+const BALL_ARTWORK = {
+  mole: { file: 'ball-felt.png' },
+  gold: { file: 'ball-ace-felt.png', label: 'ACE' },
+  bomb: { file: 'ball-out-felt.png', label: 'OUT' },
+};
 
 // Raquetada (SVG inline para o slash)
 const RACKET_SVG = `
@@ -351,7 +303,32 @@ const RACKET_SVG = `
   </g>
 </svg>`;
 
+// Gameplay timers use active play time so a Challenge preserves the current ball sequence.
+let pausedAt = null;
+let pausedDuration = 0;
+const roundTimeouts = new Set();
+const roundNow = () => (pausedAt ?? performance.now()) - pausedDuration;
+
+function armRoundTimeout(task) {
+  task.handle = setTimeout(() => {
+    roundTimeouts.delete(task);
+    task.callback();
+  }, Math.max(0, task.due - roundNow()));
+}
+
+function setRoundTimeout(callback, delay) {
+  const task = { callback, due: roundNow() + delay };
+  roundTimeouts.add(task);
+  armRoundTimeout(task);
+  return task;
+}
+
+function clearRoundTimeout(task) {
+  if (roundTimeouts.delete(task)) clearTimeout(task.handle);
+}
+
 // ---------- Tabuleiro ----------
+const MAX_MARKS_PER_HOLE = 4;
 const holes = [];
 function buildBoard() {
   board.innerHTML = '';
@@ -360,17 +337,30 @@ function buildBoard() {
     const hole = document.createElement('div');
     hole.className = 'hole';
     hole.dataset.index = i;
+    const wear = document.createElement('div');
+    wear.className = 'court-wear';
+    wear.setAttribute('aria-hidden', 'true');
+    hole.appendChild(wear);
     const clip = document.createElement('div');
     clip.className = 'mole-clip';
     hole.appendChild(clip);
     hole.addEventListener('pointerdown', (e) => onHoleTap(i, e));
     board.appendChild(hole);
-    holes.push({ el: hole, clip, index: i, active: false, type: null, spawnId: 0, upTimer: null });
+    holes.push({ el: hole, clip, wear, index: i, active: false, type: null, spawnId: 0, upTimer: null });
   }
 }
 
 function ballSvg(type) {
-  return type === 'gold' ? ACE_SVG : type === 'bomb' ? OUT_SVG : BALL_SVG;
+  const { file, label } = BALL_ARTWORK[type];
+  const mark = label
+    ? `<text x="50" y="51" font-family="Unbounded, sans-serif" font-size="18" font-weight="900"
+        fill="#fff" stroke="#000" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke"
+        text-anchor="middle" dominant-baseline="central">${label}</text>`
+    : '';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+    <image href="assets/${file}" width="100" height="100"/>
+    ${mark}
+  </svg>`;
 }
 
 function setBall(hole, type) {
@@ -379,12 +369,21 @@ function setBall(hole, type) {
 
 function renderRuleBalls() {
   document.querySelectorAll('[data-rule-ball]').forEach(node => {
-    const prefix = `rule-${node.dataset.ruleBall}-`;
-    // Share the actual artwork, while keeping hidden SVG definitions isolated.
-    node.innerHTML = ballSvg(node.dataset.ruleBall)
-      .replace(/id="([^"]+)"/g, (_, id) => `id="${prefix}${id}"`)
-      .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${prefix}${id})`);
+    node.innerHTML = ballSvg(node.dataset.ruleBall);
   });
+}
+
+function markCourt(hole, type) {
+  const mark = document.createElement('span');
+  const skid = type === 'bomb' || fxRandom() < 0.22;
+  const progress = Math.min(1, (roundNow() - roundStartedAt) / (CONFIG.roundTime * 1000));
+  mark.className = skid ? 'court-mark court-mark-skid' : 'court-mark';
+  mark.style.left = `${40 + fxRandom() * 20}%`;
+  mark.style.top = `${43 + fxRandom() * 14}%`;
+  mark.style.setProperty('--wear-opacity', (0.32 + progress * 0.28 + fxRandom() * 0.08).toFixed(2));
+  mark.style.transform = `translate(-50%, -50%) rotate(${Math.round(fxRandom() * 360)}deg)`;
+  if (hole.wear.childElementCount >= MAX_MARKS_PER_HOLE) hole.wear.firstElementChild.remove();
+  hole.wear.appendChild(mark);
 }
 
 function spawn(hole, type) {
@@ -403,8 +402,8 @@ function spawn(hole, type) {
   const min = frenzy ? CONFIG.upMinFrenzy : CONFIG.upMin;
   const max = frenzy ? CONFIG.upMaxFrenzy : CONFIG.upMax;
   const upTime = min + gameRandom() * (max - min);
-  clearTimeout(hole.upTimer);
-  hole.upTimer = setTimeout(() => {
+  clearRoundTimeout(hole.upTimer);
+  hole.upTimer = setRoundTimeout(() => {
     if (hole.active) retire(hole, false);
   }, upTime);
 }
@@ -412,12 +411,12 @@ function spawn(hole, type) {
 function retire(hole, hit) {
   hole.active = false;
   hole.el.classList.remove('active', 'gold', 'bomb-glow');
-  clearTimeout(hole.upTimer);
+  clearRoundTimeout(hole.upTimer);
   if (hit) {
     hole.el.classList.add('hit');
     // Cooldown curto para a animação de acerto limpar antes de nova bola.
-    hole.cooldownUntil = Date.now() + 350;
-    setTimeout(() => { hole.el.classList.remove('hit'); }, 250);
+    hole.cooldownUntil = roundNow() + 350;
+    setRoundTimeout(() => { hole.el.classList.remove('hit'); }, 250);
   } else if (hole.type === 'bomb' && State.phase === 'playing') {
     // Evitou-se corretamente a bola OUT sem a tocar: manter o rally.
     resetComboTimer();
@@ -426,7 +425,6 @@ function retire(hole, hit) {
 }
 
 // ---------- Loop de spawns ----------
-let spawnTimer = null;
 let lastSpawnIndex = -1; // a última posição ocupada por um spawn
 function scheduleNextSpawn() {
   if (State.phase !== 'playing') return;
@@ -434,7 +432,7 @@ function scheduleNextSpawn() {
   const min = frenzy ? CONFIG.spawnMinFrenzy : CONFIG.spawnMin;
   const max = frenzy ? CONFIG.spawnMaxFrenzy : CONFIG.spawnMax;
   const delay = min + gameRandom() * (max - min);
-  spawnTimer = setTimeout(() => {
+  setRoundTimeout(() => {
     doSpawn();
     scheduleNextSpawn();
   }, delay);
@@ -442,7 +440,7 @@ function scheduleNextSpawn() {
 
 function doSpawn() {
   if (!syncRoundClock()) return;
-  const now = Date.now();
+  const now = roundNow();
   // Livre = sem bola ativa E sem cooldown da animação de acerto.
   const free = holes.filter(h => !h.active && (!h.cooldownUntil || h.cooldownUntil <= now) && h.index !== lastSpawnIndex);
   if (!free.length) return;
@@ -469,7 +467,7 @@ function onHoleTap(index, e) {
     if (State.combo > 0) {
       State.combo = 0;
       const r = hole.el.getBoundingClientRect();
-      floatText(r.left + r.width/2, r.top + r.height/2, 'QUEBRA!', '#ff5b5b');
+      floatText(r.left + r.width/2, r.top + r.height/2, 'RALLY BREAK!', '#ff5b5b');
       updateHUD();
       shakeScreen('soft');
     }
@@ -481,6 +479,7 @@ function onHoleTap(index, e) {
 function handleHit(hole, e) {
   const type = hole.type;
   retire(hole, true);
+  markCourt(hole, type);
   const rect = hole.el.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
@@ -558,17 +557,17 @@ function comboExpireTick() {
   // Se houver uma OUT ativa a ser ignorada, NÃO quebrar o rally —
   // o jogador está a fazer a jogada certa. Re-verificar daqui a 300ms.
   if (isOutBeingIgnored()) {
-    comboStartTime = Date.now();
-    comboTimer = setTimeout(comboExpireTick, 300);
+    comboStartTime = roundNow();
+    comboTimer = setRoundTimeout(comboExpireTick, 300);
     return;
   }
   State.combo = 0;
   updateHUD();
 }
 function resetComboTimer() {
-  clearTimeout(comboTimer);
-  comboStartTime = Date.now();
-  comboTimer = setTimeout(comboExpireTick, CONFIG.comboTimeout);
+  clearRoundTimeout(comboTimer);
+  comboStartTime = roundNow();
+  comboTimer = setRoundTimeout(comboExpireTick, CONFIG.comboTimeout);
 }
 
 // ---------- Partículas ----------
@@ -607,6 +606,8 @@ let lastFrame = performance.now();
 function fxLoop(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.05);
   lastFrame = now;
+  requestAnimationFrame(fxLoop);
+  if (pausedAt !== null) return;
   const w = fxCanvas.width / devicePixelRatio;
   const h = fxCanvas.height / devicePixelRatio;
   fxCtx.clearRect(0, 0, w, h);
@@ -651,7 +652,6 @@ function fxLoop(now) {
     fxCtx.fillText(f.text, f.x, f.y);
   }
   fxCtx.globalAlpha = 1;
-  requestAnimationFrame(fxLoop);
 }
 
 // ---------- Efeitos de ecrã ----------
@@ -695,7 +695,7 @@ function updateHUD() {
   comboMult.textContent = 'x' + mult;
   comboWrap.classList.toggle('hot', State.combo >= 6);
   comboText.textContent = State.combo >= 10 ? 'MATCH POINT!' : (State.combo >= 6 ? 'RALLY!' : 'RALLY');
-  const elapsed = comboStartTime ? Date.now() - comboStartTime : CONFIG.comboTimeout;
+  const elapsed = roundNow() - comboStartTime;
   const pct = State.combo > 0 ? Math.max(0, Math.min(100, (1 - elapsed / CONFIG.comboTimeout) * 100)) : 0;
   comboFill.style.width = (State.combo > 0 ? pct : 0) + '%';
   updateFever();
@@ -706,14 +706,14 @@ let timerInterval = null;
 let roundStartedAt = 0;
 let roundDeadline = 0;
 function syncRoundClock() {
-  if (State.phase !== 'playing') return false;
-  State.timeLeft = Math.max(0, (roundDeadline - performance.now()) / 1000);
+  if (State.phase !== 'playing' || pausedAt !== null) return false;
+  State.timeLeft = Math.max(0, (roundDeadline - roundNow()) / 1000);
   if (State.timeLeft === 0) { endRound(); return false; }
   return true;
 }
 function startTimer() {
   timerInterval = setInterval(() => {
-    syncRoundClock();
+    if (!syncRoundClock()) return;
     if (State.timeLeft <= 5 && State.timeLeft > 0) {
       Sfx.tick();
       timerBox.classList.add('warn');
@@ -729,12 +729,93 @@ function addTime(secs) {
   setTimeout(() => timerBox.style.transform = '', 200);
 }
 
+// ---------- Challenge and Abandon ----------
+let challengesLeft = CONFIG.challengesPerRound;
+
+function renderMatchAction() {
+  matchActionBtn.hidden = State.phase !== 'playing';
+  $('matchActionLabel').textContent = challengesLeft ? 'Challenge' : 'Abandon';
+  const count = $('matchActionCount');
+  count.hidden = !challengesLeft;
+  count.textContent = challengesLeft;
+  count.dataset.remaining = String(challengesLeft);
+  matchActionBtn.setAttribute('aria-label', challengesLeft
+    ? t('matchChallengeCount', { count: challengesLeft })
+    : t('matchAbandonTitle'));
+}
+
+function showMatchDialog(confirm = false) {
+  $('matchDialogTitle').textContent = confirm ? t('matchAbandonTitle') : 'Challenge';
+  $('matchDialogMessage').textContent = confirm
+    ? t('matchAbandonLive')
+    : t('matchPaused', { count: challengesLeft });
+  $('matchResumeBtn').hidden = confirm;
+  $('matchAbandonBtn').hidden = confirm;
+  $('matchCancelAbandonBtn').hidden = !confirm;
+  $('matchConfirmAbandonBtn').hidden = !confirm;
+  if (!matchDialog.open) matchDialog.showModal();
+  $(confirm ? 'matchCancelAbandonBtn' : 'matchResumeBtn').focus({ preventScroll: true });
+}
+
+function useMatchAction() {
+  if (matchDialog.open || !syncRoundClock()) return;
+  if (challengesLeft === 0) {
+    showMatchDialog(true);
+    return;
+  }
+  challengesLeft--;
+  pausedAt = performance.now();
+  clearInterval(timerInterval);
+  for (const task of roundTimeouts) clearTimeout(task.handle);
+  updateHUD();
+  renderMatchAction();
+  showMatchDialog();
+}
+
+function dismissMatchDialog() {
+  if (!matchDialog.open) return;
+  matchDialog.close();
+  if (pausedAt !== null) {
+    pausedDuration += performance.now() - pausedAt;
+    pausedAt = null;
+    for (const task of roundTimeouts) armRoundTimeout(task);
+    startTimer();
+  }
+  matchActionBtn.focus({ preventScroll: true });
+}
+
+function stopRound(phase) {
+  State.phase = phase;
+  clearInterval(timerInterval);
+  for (const task of roundTimeouts) clearRoundTimeout(task);
+  pausedAt = null;
+  if (matchDialog.open) matchDialog.close();
+  renderMatchAction();
+  Feedback.reset();
+  holes.forEach(hole => {
+    retire(hole, false);
+    hole.el.classList.remove('hit');
+  });
+  timerBox.classList.remove('warn');
+  feverOverlay.style.opacity = 0;
+  Music.sync();
+}
+
+function abandonRound() {
+  if (State.phase !== 'playing' || !matchDialog.open) return;
+  if (pausedAt === null && !syncRoundClock()) return;
+  stopRound('start');
+  startScreen.classList.remove('hidden');
+  $('playBtn').focus({ preventScroll: true });
+  window.dispatchEvent(new Event('slice-pop:round-abandoned'));
+}
+
 // ---------- Round ----------
 function startRound(options = {}) {
   if (State.phase === 'playing') return false;
   if (options.seed !== undefined) {
     if (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > 0xFFFFFFFF) {
-      throw new Error('Seed inválida.');
+      throw new LocalisedError('invalidSeed');
     }
     State.seed = options.seed;
   }
@@ -755,20 +836,24 @@ function startRound(options = {}) {
   State.goldHits = 0;
   State.bombHits = 0;
   State.timeLeft = CONFIG.roundTime;
-  roundStartedAt = performance.now();
+  challengesLeft = CONFIG.challengesPerRound;
+  pausedDuration = 0;
+  roundStartedAt = roundNow();
   roundDeadline = roundStartedAt + CONFIG.roundTime * 1000;
   timerBox.classList.remove('warn');
   $('shareBox').classList.add('hidden');
   holes.forEach(h => {
     retire(h, false);
     h.cooldownUntil = 0;
+    h.wear.replaceChildren();
   });
   particles.length = 0; floats.length = 0;
   startScreen.classList.add('hidden');
   $('courtSelectScreen').classList.add('hidden');
   endScreen.classList.add('hidden');
+  renderMatchAction();
+  comboStartTime = roundNow();
   updateHUD();
-  comboStartTime = Date.now();
   startTimer();
   scheduleNextSpawn();
   return true;
@@ -776,15 +861,9 @@ function startRound(options = {}) {
 
 function endRound() {
   if (State.phase !== 'playing') return;
-  Feedback.reset();
-  State.phase = 'end';
-  Music.sync();
-  clearInterval(timerInterval);
-  clearTimeout(spawnTimer);
-  clearTimeout(comboTimer);
-  holes.forEach(h => retire(h, false));
-  timerBox.classList.remove('warn');
-  feverOverlay.style.opacity = 0;
+  const hadOpenDialog = matchDialog.open;
+  const duration = Math.max(0, Math.round(Math.min(roundNow(), roundDeadline) - roundStartedAt));
+  stopRound('end');
   State.best = Math.max(State.best, State.score, readBestScore());
   saveBestScore(State.best);
   Sfx.end();
@@ -794,23 +873,23 @@ function endRound() {
   hitsStat.textContent = State.hits;
   bestStat.textContent = State.best;
   bestVal.textContent = State.best;
-  const rank = [...RANKS].reverse().find(r => State.score >= r.min) || RANKS[0];
-  rankLabel.textContent = 'Nível: ' + rank.label;
+  rankLabel.textContent = t('level', { name: rankForScore(State.score) });
 
   const beat = State.challengeActive && State.score > State.challengeScore;
   if (State.challengeActive) {
     if (beat) {
-      $('endKicker').textContent = 'BATISTE O DESAFIO!';
-      shareHint.textContent = 'Ganhaste ao teu amigo. Partilha e desafia outro.';
+      $('endKicker').textContent = t('challengeWon');
+      shareHint.textContent = t('challengeWonHint');
     } else {
-      $('endKicker').textContent = 'FICASTE ABAIXO DO DESAFIO';
-      shareHint.textContent = `O teu amigo fez ${State.challengeScore}. Tenta outra vez!`;
+      $('endKicker').textContent = t('challengeLost');
+      shareHint.textContent = t('challengeLostHint', { score: State.challengeScore });
     }
   } else {
-    $('endKicker').textContent = 'FIM DO JOGO';
+    $('endKicker').textContent = t('gameOver');
     shareHint.textContent = '';
   }
   endScreen.classList.remove('hidden');
+  if (hadOpenDialog) $('replayBtn').focus({ preventScroll: true });
   window.dispatchEvent(new CustomEvent('slice-pop:round-ended', { detail: Object.freeze({
     mode: State.mode,
     seed: State.seed,
@@ -819,13 +898,13 @@ function endRound() {
     max_rally: State.maxCombo,
     gold_hits: State.goldHits,
     bomb_hits: State.bombHits,
-    duration_ms: Math.max(0, Math.round(Math.min(performance.now(), roundDeadline) - roundStartedAt)),
+    duration_ms: duration,
   }) }));
 }
 
 function rankForScore(s) {
   const r = [...RANKS].reverse().find(x => s >= x.min) || RANKS[0];
-  return r.label;
+  return r.label || t('rookie');
 }
 
 // ---------- Partilha / desafio ----------
@@ -837,7 +916,7 @@ function buildShareUrl() {
 }
 async function shareChallenge() {
   const url = buildShareUrl();
-  const text = `Acabei com ${State.score} pontos no Tennis Slice Pop! Conseguem bater-me? (${rankForScore(State.score)})`;
+  const text = t('shareMessage', { score: State.score, rank: rankForScore(State.score) });
   const input = $('shareUrlInput');
   const box = $('shareBox');
   input.value = url;
@@ -845,15 +924,15 @@ async function shareChallenge() {
   if (navigator.share) {
     try {
       await navigator.share({ title: 'Tennis Slice Pop', text, url });
-      shareHint.textContent = 'Desafio enviado!';
+      shareHint.textContent = t('challengeSent');
       return;
     } catch (e) { /* cai abaixo */ }
   }
-  shareHint.textContent = 'Copia o link e envia a um amigo.';
+  shareHint.textContent = t('manualShare');
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(url);
-      shareHint.textContent = 'Link copiado! Cola num chat.';
+      shareHint.textContent = t('linkCopied');
     }
   } catch (e) { /* o utilizador usa o botão COPIAR LINK */ }
 }
@@ -863,13 +942,12 @@ async function copyShareManual() {
   const url = buildShareUrl();
   input.value = url;
   const btn = $('copyBtn');
-  const originalText = btn.textContent;
 
   // 1) API moderna de clipboard (preferida; funciona fora do iframe de preview)
   if (navigator.clipboard && navigator.clipboard.writeText) {
     try {
       await navigator.clipboard.writeText(url);
-      shareHint.textContent = 'Link copiado! Cola num chat.';
+      shareHint.textContent = t('linkCopied');
       flashCopyOk(btn, originalText);
       return;
     } catch (e) { /* cai para fallback */ }
@@ -885,18 +963,18 @@ async function copyShareManual() {
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   if (ok) {
-    shareHint.textContent = 'Link copiado! Cola num chat.';
+    shareHint.textContent = t('linkCopied');
     flashCopyOk(btn, originalText);
   } else {
-    shareHint.textContent = 'Não consegui copiar automaticamente — seleciona o link acima e copia manualmente.';
+    shareHint.textContent = t('copyFailed');
   }
 }
 
 function flashCopyOk(btn, originalText) {
-  btn.textContent = '✓ COPIADO';
+  btn.textContent = t('copied');
   btn.style.filter = 'brightness(1.15)';
   setTimeout(() => {
-    btn.textContent = originalText;
+    btn.textContent = t('copyLink');
     btn.style.filter = '';
   }, 1600);
 }
@@ -917,7 +995,7 @@ function readChallenge() {
       State.challengeScore = n;
       State.challengeSeed = State.seed;
       challengeBanner.classList.remove('hidden');
-      challengeText.textContent = 'Um amigo desafiou-te.';
+      challengeText.textContent = t('friendChallenge');
       document.getElementById('challengeScore').textContent = String(n);
     }
   }
@@ -967,6 +1045,12 @@ function bindEvents() {
   });
   $('shareBtn').addEventListener('click', () => shareChallenge());
   $('copyBtn').addEventListener('click', () => copyShareManual());
+  matchActionBtn.addEventListener('click', useMatchAction);
+  $('matchResumeBtn').addEventListener('click', dismissMatchDialog);
+  $('matchAbandonBtn').addEventListener('click', abandonRound);
+  $('matchCancelAbandonBtn').addEventListener('click', dismissMatchDialog);
+  $('matchConfirmAbandonBtn').addEventListener('click', abandonRound);
+  matchDialog.addEventListener('cancel', event => { event.preventDefault(); dismissMatchDialog(); });
   function returnFromRules() {
     $('rulesScreen').classList.add('hidden');
     $('rulesBtn').focus({ preventScroll: true });

@@ -1,0 +1,42 @@
+/* Optional photographic surfaces. The original court stays in court.css. */
+:root,
+:root[data-surface="clay"] {
+  --surface-texture: url("assets/court-clay.jpg");
+  --surface-wear: url("assets/wear-clay.png");
+}
+
+:root[data-surface="grass"] {
+  --surface-texture: url("assets/court-grass.jpg");
+  --surface-wear: url("assets/wear-grass.png");
+  --surface-wear-blend: multiply;
+  --surface-wear-strength: .48;
+}
+
+:root[data-surface="hard"] {
+  --surface-texture: url("assets/court-hard.jpg");
+  --surface-wear: url("assets/wear-hard.png");
+  --surface-wear-blend: soft-light;
+  --surface-wear-strength: .62;
+}
+
+:root .board,
+:root[data-surface="hard"] .board {
+  background-position: center;
+  background-size: auto, auto, cover, auto;
+  background-repeat: no-repeat;
+}
+
+.board { isolation: isolate; }
+.court-wear { position: absolute; inset: 0; pointer-events: none; }
+.court-mark {
+  position: absolute;
+  width: 35%;
+  aspect-ratio: 1;
+  background: var(--surface-wear) center / 100% 155% no-repeat;
+  mix-blend-mode: var(--surface-wear-blend, normal);
+  opacity: calc(var(--wear-opacity, 0) * var(--surface-wear-strength, 1));
+}
+.court-mark-skid {
+  width: 65%;
+  background-size: contain;
+}
