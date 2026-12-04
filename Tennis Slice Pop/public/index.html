@@ -2,9 +2,9 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#6d3829" />
-  <meta name="slice-pop-version" content="tennis-slice-pop-67" />
+  <meta name="slice-pop-version" content="tennis-slice-pop-77" />
   <meta name="description" content="Tennis Slice Pop: a free online tennis game. Test your reflexes, hit ACEs, beat your best rally and challenge your friends." data-i18n-content="metaDescription" />
   <title data-i18n="pageTitle">Tennis Slice Pop — Free online tennis game</title>
   <meta property="og:site_name" content="Tennis Slice Pop" />
@@ -12,9 +12,9 @@
   <meta property="og:description" content="Test your reflexes, hit ACEs, beat your best rally and challenge your friends." data-i18n-content="shareDescription" />
   <meta property="og:type" content="website" />
   <meta name="apple-mobile-web-app-title" content="Tennis Slice Pop" />
-  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-67" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-67" />
-  <link rel="icon" href="icon.svg?v=tennis-slice-pop-67" />
+  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-77" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-77" />
+  <link rel="icon" href="icon.svg?v=tennis-slice-pop-77" />
   <link rel="preload" href="fonts/unbounded-variable.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" as="image" href="assets/appnoia-logo.png" fetchpriority="high" />
   <link rel="preload" as="image" href="assets/ball-felt.png" />
@@ -22,13 +22,13 @@
   <link rel="preload" as="image" href="assets/ball-out-felt.png" />
   <link rel="preload" as="image" href="assets/stadium-desktop.jpg" media="(min-aspect-ratio: 4/5)" />
   <link rel="preload" as="image" href="assets/stadium-mobile.jpg" media="(max-aspect-ratio: 4/5)" />
-  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-67" />
-  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-67" />
-  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-67" />
-  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-67" />
-  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-67" />
-  <script src="i18n.js?v=tennis-slice-pop-67"></script>
-  <script src="court-theme.js?v=tennis-slice-pop-67"></script>
+  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-77" />
+  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-77" />
+  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-77" />
+  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-77" />
+  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-77" />
+  <script src="i18n.js?v=tennis-slice-pop-77"></script>
+  <script src="court-theme.js?v=tennis-slice-pop-77"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute">
@@ -110,8 +110,11 @@
     </main>
     <div class="court-session-bar"><span><i aria-hidden="true"></i> <span data-court-name data-i18n="clayName">CLAY</span></span><span>Tennis Slice Pop</span></div>
 
-    <!-- Ecrã de início -->
-    <section class="overlay court-entry" id="courtSelectScreen" aria-label="Choose a court" data-i18n-aria-label="chooseCourt">
+    <div class="menu-toolbar" id="menuToolbar">
+      <button class="account-trigger" id="accountBtn" type="button" aria-haspopup="dialog" aria-controls="accountDialog" disabled>
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>
+        <span class="account-trigger-copy" id="accountMenuLabel" data-i18n="checkingSession">Checking session…</span>
+      </button>
       <div class="settings-anchor" id="settingsAnchor">
         <button id="settingsBtn" class="settings-trigger" type="button" aria-label="Settings" data-i18n-aria-label="settingsLabel" aria-haspopup="menu" aria-expanded="false" aria-controls="settingsMenu">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 3-.7 2.2-2 .9-2.1-.5-2 3.4L3.8 11v2L2.2 15l2 3.4 2.1-.5 2 .9L9 21h4l.7-2.2 2-.9 2.1.5 2-3.4-1.6-2v-2l1.6-2-2-3.4-2.1.5-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg>
@@ -126,6 +129,10 @@
           <button id="settingsAbout" class="settings-item" type="button" role="menuitem"><span data-i18n="about">About us</span><span aria-hidden="true">↗</span></button>
         </div>
       </div>
+    </div>
+
+    <!-- Ecrã de início -->
+    <section class="overlay court-entry" id="courtSelectScreen" aria-label="Choose a court" data-i18n-aria-label="chooseCourt">
       <div class="court-lobby">
       <div class="court-intro">
         <p class="court-wordmark" aria-label="Tennis Slice Pop"><small class="brand-tennis">TENNIS</small>SLICE<span>POP.</span></p>
@@ -146,10 +153,6 @@
     </section>
 
     <section class="overlay hidden game-menu" id="startScreen" aria-label="Match setup" data-i18n-aria-label="matchSetup">
-      <button class="account-trigger" id="accountBtn" type="button" aria-haspopup="dialog" aria-controls="accountDialog" disabled>
-        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg>
-        <span class="account-trigger-copy" id="accountMenuLabel" data-i18n="checkingSession">Checking session…</span>
-      </button>
       <div class="panel lobby-panel">
         <div class="lobby-scroll">
           <div class="lobby-topline">
@@ -160,7 +163,7 @@
           </div>
           <div class="lobby-hero">
             <p class="lobby-eyebrow" data-i18n="courtAwaits">THE COURT AWAITS</p>
-            <h2 class="big-title"><span data-i18n="testYour">Test your</span><br><span data-i18n="reflexes">reflexes.</span></h2>
+            <h2 class="big-title"><span data-i18n="testYour">Test your</span><br> <span data-i18n="reflexes">reflexes.</span></h2>
             <p class="tagline" data-i18n="tagline">60 seconds. Make every shot count.</p>
           </div>
           <button id="challengeBanner" class="challenge-banner hidden" type="button" aria-label="Play your friend’s challenge" data-i18n-aria-label="playFriend">
@@ -174,10 +177,25 @@
             <button id="dailyPlayBtn" class="btn-play play-action daily-challenge-action" type="button" aria-describedby="dailyCaption" disabled data-i18n="dailyChallenge">Daily Challenge</button>
             <p class="daily-caption" id="dailyCaption" aria-live="polite" data-i18n="preparingDaily">Preparing today’s court…</p>
           </div>
+          <div class="lobby-progress">
+            <button type="button" class="mission-card" id="lobbyMissionBtn" aria-labelledby="lobbyMissionAction" aria-describedby="lobbyMissionTitle lobbyMission">
+              <span class="mission-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13a8 8 0 1 1-9-9m4 8a3 3 0 1 1-3-3m0 3 7-7m0 0V2m0 3h3"/></svg>
+              </span>
+              <span class="mission-copy">
+                <span class="mission-kicker" id="lobbyMissionTitle"></span>
+                <strong id="lobbyMission"></strong>
+                <span class="mission-action" id="lobbyMissionAction"></span>
+              </span>
+              <svg class="mission-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+            </button>
+            <p id="lobbyStreak"></p>
+          </div>
           <div class="lobby-footer">
             <p class="best" id="bestLine"><span data-i18n="personalBest">Your best</span> <b id="bestVal">—</b></p>
             <div class="lobby-links">
               <button class="text-button" id="rankingBtn" data-i18n="leaderboard">Leaderboard</button>
+              <button class="text-button" id="friendsBtn" type="button" aria-haspopup="dialog" aria-controls="friendsDialog" data-i18n="friendsTitle">Friends</button>
               <button class="text-button" id="rulesBtn" data-i18n="howToPlayLink">How to play</button>
             </div>
           </div>
@@ -237,20 +255,26 @@
           <div><span class="stat-num" id="maxComboStat">0</span><span class="stat-cap" data-i18n="maxRally">best rally</span></div>
           <div><span class="stat-num" id="hitsStat">0</span><span class="stat-cap" data-i18n="hits">hits</span></div>
           <div><span class="stat-num" id="bestStat">0</span><span class="stat-cap" data-i18n="best">personal best</span></div>
+          <div class="result-meta">
+            <p id="resultStreak"></p>
+            <p id="submissionStatus" role="status" aria-live="polite"></p>
+          </div>
         </div>
+        <p class="result-feedback" id="resultFeedback"></p>
         <div class="end-actions">
-          <button class="btn-play play-action" id="replayBtn" data-i18n="playAgain">PLAY AGAIN</button>
-          <button class="btn-share" id="shareBtn" data-i18n="challengeFriend">CHALLENGE A FRIEND</button>
+          <button class="btn-play play-action" id="replayBtn" data-i18n="playAgain">ONE MORE</button>
+          <button class="btn-rules" id="shareBtn" type="button" data-i18n="challengeFriend">CHALLENGE A FRIEND</button>
           <button class="btn-rules" id="courtLobbyBtn" data-i18n="changeCourt">CHANGE COURT</button>
         </div>
-        <div class="share-box hidden" id="shareBox">
-          <label class="share-label" for="shareUrlInput" data-i18n="copyInstructions">Copy this link and send it to a friend:</label>
-          <input type="text" id="shareUrlInput" class="share-input" readonly />
-          <button class="btn-copy" id="copyBtn" data-i18n="copyLink">COPY LINK</button>
+        <p class="sr-only" id="shareStatus" role="status"></p>
+        <div class="result-progress">
+          <p id="resultMission"></p>
+          <div id="streakSignup" class="hidden">
+            <p data-i18n="streakLocal">Your streak is stored on this device for now.</p>
+            <button type="button" class="text-button" id="streakSignupBtn" data-i18n="signup">SIGN UP</button>
+          </div>
         </div>
-        <p class="hint" id="shareHint"></p>
         <div class="ranking-result">
-          <p id="submissionStatus" role="status" aria-live="polite" data-i18n="localResult">Free play · personal best saved on this device.</p>
           <button class="text-button hidden" id="resultRankingBtn" type="button"></button>
           <button class="text-button hidden" id="retrySubmitBtn" data-i18n="retrySubmission">TRY SUBMITTING AGAIN</button>
         </div>
@@ -291,6 +315,35 @@
     </div>
   </dialog>
 
+  <dialog id="friendsDialog" class="panel ranking-dialog account-dialog" aria-labelledby="friendsTitle">
+    <div class="dialog-heading"><h2 id="friendsTitle" data-i18n="friendsTitle">Friends</h2></div>
+    <div class="account-body">
+      <button class="btn-copy hidden" id="friendsAccountBtn" type="button" data-i18n="login">LOG IN</button>
+      <div id="friendsInvitePrompt" class="hidden">
+        <p id="friendsInviteName" class="account-intro"></p>
+        <button class="btn-copy" id="friendsAcceptBtn" type="button" data-i18n="friendsAccept">ACCEPT INVITATION</button>
+        <button class="text-button" id="friendsIgnoreBtn" type="button" data-i18n="friendsIgnore">Dismiss invitation</button>
+      </div>
+      <div id="friendsControls" class="hidden">
+        <p class="account-intro" data-i18n="friendsInviteInfo">Send a one-use link to a friend. It expires after seven days.</p>
+        <button class="btn-copy" id="friendsInviteBtn" type="button" data-i18n="friendsInvite">GET INVITE LINK</button>
+        <div id="friendsLinkBox" class="hidden">
+          <label class="sr-only" for="friendsLink" data-i18n="friendsInvite">Invite link</label>
+          <input class="account-input" id="friendsLink" type="text" readonly autocomplete="off" />
+          <div class="friends-actions">
+            <button class="text-button" id="friendsCopyBtn" type="button" data-i18n="friendsCopy">Copy link</button>
+            <button class="text-button" id="friendsRevokeBtn" type="button" data-i18n="friendsRevoke">Revoke link</button>
+          </div>
+        </div>
+        <label class="friends-sharing"><input type="checkbox" id="friendsSharing" /> <span data-i18n="friendsShareScore">Share my best score from future matches</span></label>
+        <ul class="friends-list" id="friendsList"></ul>
+        <p id="friendsEmpty" class="privacy-note" data-i18n="friendsEmpty">No friends yet.</p>
+      </div>
+    </div>
+    <p class="account-status" id="friendsStatus" role="status" aria-live="polite"></p>
+    <button class="text-button back-navigation guest-return" id="friendsBackBtn" type="button" data-i18n="back">BACK</button>
+  </dialog>
+
   <dialog id="accountDialog" class="panel ranking-dialog account-dialog" aria-labelledby="accountTitle">
     <div class="dialog-heading"><div><p class="lobby-kicker" data-i18n="saveSpot">SAVE YOUR SPOT</p><h2 id="accountTitle" data-i18n="loginTitle">Log in</h2></div></div>
     <div id="signInView" class="account-body">
@@ -311,7 +364,33 @@
     </div>
     <div id="profileView" class="account-body hidden">
       <p class="account-intro" data-i18n="profileIntro">You’re in the club. Your nickname identifies you on court.</p>
-      <form id="nicknameForm"><label class="field-label" for="rankingNickname" data-i18n="yourNickname">YOUR NICKNAME</label><input id="rankingNickname" class="account-input" type="text" autocomplete="nickname" minlength="3" maxlength="20" required placeholder="AceMachine" aria-describedby="nicknameHelp" /><p id="nicknameHelp" class="privacy-note" data-i18n="nicknameHelp">3–20 letters, numbers, underscores or hyphens. You can’t change it once saved.</p><button class="btn-copy" type="submit" data-i18n="confirmNickname">CONFIRM NICKNAME</button></form>
+      <form id="nicknameForm">
+        <label class="field-label" for="rankingNickname" data-i18n="yourNickname">YOUR NICKNAME</label>
+        <input id="rankingNickname" class="account-input" type="text" autocomplete="nickname" minlength="3" maxlength="20" required placeholder="AceMachine" aria-describedby="nicknameHelp" />
+        <p id="nicknameHelp" class="privacy-note" data-i18n="nicknameHelp">3–20 letters, numbers, underscores or hyphens. You can’t change it once saved.</p>
+        <div class="auth-field">
+          <label id="profileNationalityLabel" class="field-label" for="profileCountry" data-i18n="profileNationality">NATIONALITY</label>
+          <div class="country-field">
+            <span id="profileCountryFlag" class="country-flag country-selected-flag" aria-hidden="true"></span>
+            <input id="profileCountry" class="account-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="profileCountryOptions" autocomplete="off" spellcheck="false" placeholder="Type a country name" data-i18n-placeholder="profileCountrySearch" required />
+            <ul id="profileCountryOptions" class="country-options" role="listbox" aria-labelledby="profileNationalityLabel" hidden></ul>
+            <p id="profileCountryEmpty" class="privacy-note country-empty" role="status" hidden data-i18n="profileCountryEmpty">No matching countries.</p>
+          </div>
+        </div>
+        <div class="auth-field">
+          <label class="field-label" for="profileGender" data-i18n="profileGender">GENDER</label>
+          <select id="profileGender" class="account-input" required>
+            <option value="" data-i18n="profileChooseGender">Choose a gender option</option>
+            <option value="woman" data-i18n="profileWoman">Woman</option>
+            <option value="man" data-i18n="profileMan">Man</option>
+            <option value="nonbinary" data-i18n="profileNonbinary">Non-binary</option>
+            <option value="other" data-i18n="profileOther">Another gender</option>
+            <option value="undisclosed" data-i18n="profileUndisclosed">Prefer not to say</option>
+          </select>
+        </div>
+        <p class="privacy-note" data-i18n="profilePrivate">Your nationality and gender are private and permanent once saved.</p>
+        <button class="btn-copy" type="submit" data-i18n="profileSave">SAVE PROFILE</button>
+      </form>
       <button class="btn-copy profile-play play-action" id="rankedPlayBtn" data-i18n="playRanked">PLAY A RANKED MATCH</button>
       <p id="profileRankingNote" class="privacy-note" data-i18n="profileRankingNote">The leaderboard is coming soon. In the meantime, play for fun or practise the Daily Challenge.</p>
       <button class="btn-copy sign-out" id="signOutBtn" data-i18n="logout">LOG OUT</button>
@@ -353,6 +432,7 @@
     <div class="settings-copy">
       <details name="privacy-topics"><summary data-i18n="onThisDevice">On this device</summary><p data-i18n="localPrivacy">Your personal best, court surface, language and sound, music and vibration preferences are saved in this browser. You can remove them in your browser’s site data settings.</p></details>
       <details name="privacy-topics"><summary data-i18n="playerAccount">Player account</summary><p data-i18n="playerPrivacy">You can play without an account. If you sign up, Supabase manages your email, authentication and chosen nickname. If you log in with Google, Google provides the account details required for authentication. Your nickname is permanent once saved. Your session is saved in this browser until you log out or it expires.</p></details>
+      <details name="privacy-topics"><summary data-i18n="friendsTitle">Friends</summary><p data-i18n="friendsPrivacy">Your nationality and gender are stored with your account and are private. Friends you connect with through an invitation see your nickname and any score you opt to share. Friendship links, active invitations and shared scores are deleted with your game account.</p></details>
       <details name="privacy-topics"><summary data-i18n="deletePrivacyTitle">Deleting your account</summary><p data-i18n="deletePrivacy">Choose Delete Account in your profile and confirm. This deletes your game account and nickname. Your Google account is kept. Your personal best and local preferences remain in this browser. You can remove them in your site data settings.</p></details>
       <details name="privacy-topics"><summary data-i18n="rankingPrivacyTitle">Leaderboard and statistics</summary><p data-i18n="rankingPrivacyBody">The leaderboard is in development. This version does not submit scores to an online leaderboard or collect click or browsing statistics. Only your nickname will appear on the leaderboard. Your email and Google account name will stay private.</p></details>
       <details name="privacy-topics"><summary data-i18n="filesSharing">Files and sharing</summary><p data-i18n="filesPrivacy">The game’s fonts, images and sounds are served with the game. Your browser caches some files so you can play offline. A shared challenge link includes your score and the data needed to replay the same sequence of balls.</p></details>
@@ -373,14 +453,16 @@
   </dialog>
 
   <script>window.TennisSlicePopI18n.apply();</script>
-  <script src="pwa-update.js?v=tennis-slice-pop-67"></script>
-  <script src="ranking-core.js?v=tennis-slice-pop-67"></script>
-  <script src="vendor/supabase.js?v=tennis-slice-pop-67"></script>
-  <script src="auth.js?v=tennis-slice-pop-67"></script>
-  <script src="ranking-config.js?v=tennis-slice-pop-67"></script>
-  <script src="game.js?v=tennis-slice-pop-67"></script>
-  <script src="ranking-ui.js?v=tennis-slice-pop-67"></script>
-  <script src="settings.js?v=tennis-slice-pop-67"></script>
-  <script src="intro.js?v=tennis-slice-pop-67"></script>
+  <script src="pwa-update.js?v=tennis-slice-pop-77"></script>
+  <script src="ranking-core.js?v=tennis-slice-pop-77"></script>
+  <script src="profile.js?v=tennis-slice-pop-77"></script>
+  <script src="progress.js?v=tennis-slice-pop-77"></script>
+  <script src="vendor/supabase.js?v=tennis-slice-pop-77"></script>
+  <script src="auth.js?v=tennis-slice-pop-77"></script>
+  <script src="ranking-config.js?v=tennis-slice-pop-77"></script>
+  <script src="game.js?v=tennis-slice-pop-77"></script>
+  <script src="ranking-ui.js?v=tennis-slice-pop-77"></script>
+  <script src="settings.js?v=tennis-slice-pop-77"></script>
+  <script src="intro.js?v=tennis-slice-pop-77"></script>
 </body>
 </html>

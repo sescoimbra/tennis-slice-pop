@@ -8,7 +8,35 @@
   // Keep the shared target separate from new free-play rounds.
   const friendChallenge = window.TennisSlicePopGame.challenge;
   const el = id => document.getElementById(id);
+  const profile = window.TennisSlicePopProfile;
+  const countryPicker = profile.createCountryPicker({
+    input: el('profileCountry'), list: el('profileCountryOptions'),
+    selectedFlag: el('profileCountryFlag'), empty: el('profileCountryEmpty'),
+  });
+  const inviteKey = 'slice-pop-friend-invite';
+  const invitePattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  let invite;
+  try {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const token = fragment.get('invite') || window.sessionStorage.getItem(inviteKey);
+    if (invitePattern.test(token || '')) invite = token;
+    if (invite) window.sessionStorage.setItem(inviteKey, invite);
+    if (fragment.has('invite')) {
+      fragment.delete('invite');
+      url.hash = fragment.toString();
+      window.history.replaceState(window.history.state, '', url);
+    }
+  } catch (_) { /* The current page can use its link even without storage. */ }
   let player;
+  let accountFromFriends = false;
+  let inviteOpened = false;
+  let friendsRequest = 0;
+  let sharingRevision = 0;
+  let sharedScoreEnabled = false;
+  let scorePlayerId;
+  let friends = [];
+  let inviterName = '';
   let checkingSession = true;
   let accountFromEntry = false;
   let period = 'day';
@@ -33,12 +61,116 @@
   }).format(new Date(day));
   const online = () => navigator.onLine !== false;
   const errorText = error => error instanceof LocalisedError ? error.message : t('genericError');
+  const profileComplete = () => Boolean(player?.nickname && profile?.valid(player.nationality, player.gender));
+  const friendsStatus = text => { el('friendsStatus').textContent = text; };
+
+  function showProfileDetails() {
+    countryPicker.setValue(player?.nationality || '');
+    const option = [...el('profileGender').options].find(option => option.value === (player?.gender || ''));
+    if (option) option.selected = true;
+  }
+  function renderFriends() {
+    el('friendsInviteName').textContent = inviterName ? t('friendsInviteFrom', { name: inviterName }) : '';
+    el('friendsInvitePrompt').classList.toggle('hidden', !inviterName);
+    el('friendsSharing').checked = sharedScoreEnabled;
+    el('friendsEmpty').classList.toggle('hidden', friends.length > 0);
+    const numbers = new Intl.NumberFormat(i18n.language);
+    el('friendsList').replaceChildren(...friends.map(friend => {
+      const row = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = friend.nickname;
+      const score = document.createElement('span');
+      score.textContent = friend.score === null ? t('friendsNoScore') : t('friendsScore', { n: numbers.format(friend.score) });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'text-button';
+      remove.textContent = t('friendsRemove');
+      remove.setAttribute('aria-label', t('friendsRemoveName', { name: friend.nickname }));
+      remove.addEventListener('click', () => friendAction(remove, async () => {
+        await client.friends({ action: 'remove', id: friend.id });
+        await loadFriends();
+      }));
+      row.append(name, score, remove);
+      return row;
+    }));
+  }
+  async function loadFriends() {
+    const request = ++friendsRequest;
+    const dialog = el('friendsDialog');
+    const canOpen = profileComplete() && online();
+    el('friendsAccountBtn').classList.toggle('hidden', canOpen || !online() || !client.authAvailable);
+    el('friendsAccountBtn').textContent = t(player ? 'friendsComplete' : 'login');
+    el('friendsControls').classList.add('hidden');
+    inviterName = '';
+    renderFriends();
+    if (!canOpen) {
+      friendsStatus(t(!online() ? 'accountOffline' : !client.authAvailable ? 'friendsUnavailable' : player ? 'friendsProfile' : 'friendsLogin'));
+      return;
+    }
+    friendsStatus(t('connecting'));
+    const revision = sharingRevision;
+    try {
+      const result = await client.friends({ action: 'list' });
+      if (request !== friendsRequest || !dialog.open) return;
+      friends = result.friends;
+      if (revision === sharingRevision) sharedScoreEnabled = result.sharing;
+      el('friendsControls').classList.remove('hidden');
+      friendsStatus('');
+      if (invite) {
+        try {
+          const result = await client.friends({ action: 'inspect', token: invite });
+          if (request !== friendsRequest || !dialog.open) return;
+          inviterName = result.nickname;
+        } catch (error) {
+          if (request !== friendsRequest || !dialog.open) return;
+          if (['friendsInviteInvalid', 'friendsInviteSelf'].includes(error.key)) clearInvite();
+          friendsStatus(errorText(error));
+        }
+      }
+      renderFriends();
+    } catch (error) {
+      if (request === friendsRequest && dialog.open) friendsStatus(errorText(error));
+    }
+  }
+  function showFriends() {
+    openDialog('friendsDialog');
+    loadFriends();
+  }
+  function clearInvite() {
+    invite = '';
+    try { window.sessionStorage.removeItem(inviteKey); } catch (_) {}
+  }
+  function openIncomingInvite() {
+    if (!invite || inviteOpened || checkingSession || recoveryMode || !el('creatorIntro').hidden) return;
+    inviteOpened = true;
+    window.TennisSlicePopCourt.showLobby();
+    showFriends();
+  }
+  async function friendAction(control, action) {
+    control.disabled = true;
+    friendsStatus('');
+    try { await action(); }
+    catch (error) { friendsStatus(errorText(error)); }
+    finally { control.disabled = false; }
+  }
+  function clearInviteLink() {
+    el('friendsLink').value = '';
+    el('friendsLinkBox').classList.add('hidden');
+  }
+  async function refreshSharing(request) {
+    if (!profileComplete() || !online()) return;
+    const revision = sharingRevision;
+    try {
+      const result = await client.friends({ action: 'sharing-status' });
+      if (request === playerRequest && revision === sharingRevision) sharedScoreEnabled = result.sharing;
+    } catch (_) { /* Social features are optional during offline play or before deployment. */ }
+  }
 
   // Keep validation in the selected language even when the browser uses another locale.
   for (const form of el('accountDialog').querySelectorAll('form')) {
     form.noValidate = true;
     form.addEventListener('submit', event => {
-      const field = [...form.querySelectorAll('input')].find(input => input.willValidate && !input.validity.valid);
+      const field = [...form.querySelectorAll('input, select')].find(input => input.willValidate && !input.validity.valid);
       if (!field) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -74,6 +206,8 @@
     };
     button.classList.toggle('hidden', action === null);
     button.textContent = action ? `${t(labels[action])} ↗` : '';
+    const streak = window.TennisSlicePopProgress?.status().streak ?? 0;
+    el('streakSignup').classList.toggle('hidden', player !== null || !client.authAvailable || streak < 3);
   }
   function renderPlayer() {
     const menuLabel = player ? (player.nickname || t('myAccount')) : checkingSession ? t('checkingSession')
@@ -82,6 +216,7 @@
     el('accountBtn').setAttribute('aria-label', accountLabel);
     el('accountBtn').title = accountLabel;
     el('accountBtn').disabled = checkingSession;
+    el('friendsBtn').disabled = checkingSession;
     el('courtEntryLoginBtn').disabled = checkingSession;
     el('accountMenuLabel').textContent = menuLabel;
     el('competeBtn').textContent = client.available && player ? t('playRanked') : (player ? t('myAccountAction') : t('loginSignup'));
@@ -94,7 +229,8 @@
     el('profileRankingNote').classList.toggle('hidden', client.available);
     el('rankingNickname').value = player?.nickname || '';
     el('rankingNickname').disabled = Boolean(player?.nickname);
-    el('nicknameForm').querySelector('button').classList.toggle('hidden', Boolean(player?.nickname));
+    el('profileCountry').disabled = Boolean(player?.nationality);
+    el('profileGender').disabled = Boolean(player?.gender);
     el('nicknameHelp').textContent = player?.nickname ? t('fixedNickname') : t('nicknameHelp');
     const authDisabled = !client.authAvailable || !online() || authBusy;
     for (const id of ['googleSignInBtn', 'emailSignInBtn', 'authResetBtn', 'authLoginMode', 'authSignUpMode', 'savePasswordBtn', 'deleteAccountBtn']) el(id).disabled = authDisabled;
@@ -106,7 +242,10 @@
     el('accountBackBtn').disabled = deletingAccount;
     el('deleteAccountForm').setAttribute('aria-busy', String(deletingAccount));
     if (!player || recoveryMode) setDeleteConfirmation(false);
-    el('nicknameForm').querySelector('button').disabled = authDisabled;
+    const saveProfile = el('nicknameForm').querySelector('button');
+    const complete = profileComplete();
+    saveProfile.disabled = authDisabled || complete;
+    saveProfile.classList.toggle('hidden', complete);
     el('rankingRefreshBtn').classList.toggle('hidden', !client.available || !online());
     el('authAvailability').classList.toggle('hidden', client.authAvailable && online());
     el('authAvailability').textContent = online()
@@ -134,7 +273,14 @@
     try {
       const result = await client.getPlayer();
       if (request !== playerRequest) return;
+      const detailsChanged = Boolean(player) !== Boolean(result) || player?.nationality !== result?.nationality || player?.gender !== result?.gender;
+      if (player?.id !== result?.id) {
+        sharedScoreEnabled = false;
+        friends = [];
+        clearInviteLink();
+      }
       player = result;
+      if (detailsChanged) showProfileDetails();
     }
     catch (error) {
       if (request !== playerRequest) return;
@@ -150,7 +296,13 @@
       accountFromEntry = !el('courtSelectScreen').classList.contains('hidden');
     }
     renderPlayer();
-    if (player && !recoveryMode && !(authReturn && state?.error) &&
+    refreshSharing(request);
+    if (invite && !inviteOpened && !recoveryMode && !state?.error) {
+      openIncomingInvite();
+    } else if (accountFromFriends && profileComplete() && !recoveryMode && !authBusy) {
+      accountFromFriends = false;
+      showFriends();
+    } else if (player && !recoveryMode && !(authReturn && state?.error) &&
         (accountFromEntry || el('courtEntryDialog').open)) {
       enterLobby();
     } else if (recoveryMode || authReturn) {
@@ -160,6 +312,7 @@
   function renderPlayAvailability() {
     el('playBtn').disabled = starting;
     el('dailyPlayBtn').disabled = starting || !dailyReady;
+    el('lobbyMissionBtn').disabled = starting || (window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
     el('challengeBanner').disabled = starting;
     el('playBtn').setAttribute('aria-label', t('playFreeLabel'));
   }
@@ -256,6 +409,7 @@
   function showAccount(message = '') {
     el('accountStatus').textContent = message;
     renderPlayer();
+    showProfileDetails();
     el('rankedPlayBtn').textContent = competition === 'daily' ? t('rankedDaily') : t('rankedFree');
     openDialog('accountDialog');
   }
@@ -280,7 +434,10 @@
   }
   function backFromAccount() {
     if (deletingAccount) return;
-    if (!accountFromEntry) {
+    if (accountFromFriends) {
+      accountFromFriends = false;
+      showFriends();
+    } else if (!accountFromEntry) {
       el('accountDialog').close();
     } else if (!player && !authBusy && authMode !== 'login') {
       setAuthMode('login');
@@ -292,7 +449,7 @@
     }
   }
 
-  async function play(mode = 'free', ranked = false, friend = false) {
+  async function play(mode = 'free', ranked = false, friend = false, surface) {
     if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !friendChallenge)) return;
     if (ranked && (!player || !player.nickname)) { showAccount(); return; }
     if (ranked && !client.available) { showAccount(t('rankingUnavailable')); return; }
@@ -308,6 +465,7 @@
     try {
       let seed = friend ? friendChallenge.seed : window.TennisSlicePopGame.createSeed();
       let session = null;
+      let day;
       if (ranked) {
         if (!online()) throw new LocalisedError('rankedOffline');
         el('accountStatus').textContent = t('reservingMatch');
@@ -323,12 +481,16 @@
         const challenge = client.available && online()
           ? await client.getDailyChallenge() : await core.practiceChallenge();
         seed = challenge.seed;
+        day = challenge.day;
       }
       activeMatch = session;
+      scorePlayerId = sharedScoreEnabled ? player?.id : null;
       lastPlay = { mode, ranked, friend };
       closeDialogs();
       const options = { mode, seed };
+      if (day) options.day = day;
       if (friend) options.challenge = true;
+      if (surface) window.TennisSlicePopCourt.select(surface);
       window.TennisSlicePopGame.start(options);
     } catch (error) {
       showAccount(errorText(error));
@@ -356,8 +518,12 @@
     } finally { submitting = false; }
   }
 
-  window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; });
+  window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; scorePlayerId = null; });
   window.addEventListener('slice-pop:round-ended', event => {
+    if (scorePlayerId && scorePlayerId === player?.id && sharedScoreEnabled && online()) {
+      client.friends({ action: 'score', owner: scorePlayerId, score: Math.max(0, event.detail.score) }).catch(() => {});
+    }
+    scorePlayerId = null;
     el('retrySubmitBtn').classList.add('hidden');
     if (activeMatch) {
       pendingResult = { sessionId: activeMatch.session_id, result: core.matchPayload(event.detail) };
@@ -378,6 +544,64 @@
     replay: () => play(lastPlay.mode, lastPlay.ranked, lastPlay.friend),
   });
   el('rankingBtn').addEventListener('click', showRankings);
+  el('friendsBtn').addEventListener('click', showFriends);
+  el('friendsBackBtn').addEventListener('click', () => el('friendsDialog').close());
+  el('friendsAccountBtn').addEventListener('click', () => {
+    accountFromFriends = true;
+    if (!player) setAuthMode('login');
+    showAccount(player ? t('friendsProfile') : '');
+  });
+  el('friendsInviteBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
+    const { token } = await client.friends({ action: 'invite' });
+    const url = new URL('./', window.location.href);
+    url.hash = new URLSearchParams({ invite: token }).toString();
+    el('friendsLink').value = url.href;
+    el('friendsLinkBox').classList.remove('hidden');
+  }));
+  el('friendsCopyBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
+    const link = el('friendsLink');
+    try {
+      await navigator.clipboard.writeText(link.value);
+      friendsStatus(t('friendsCopied'));
+    } catch (_) {
+      link.select();
+      friendsStatus(t('friendsCopyManual'));
+    }
+  }));
+  el('friendsRevokeBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
+    await client.friends({ action: 'revoke' });
+    clearInviteLink();
+  }));
+  el('friendsAcceptBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
+    try {
+      await client.friends({ action: 'accept', token: invite });
+    } catch (error) {
+      if (error.key === 'friendsInviteInvalid') {
+        clearInvite();
+        await loadFriends();
+      }
+      throw error;
+    }
+    clearInvite();
+    await loadFriends();
+  }));
+  el('friendsIgnoreBtn').addEventListener('click', () => {
+    clearInvite();
+    inviterName = '';
+    renderFriends();
+  });
+  el('friendsSharing').addEventListener('change', event => {
+    const control = event.currentTarget;
+    const enabled = control.checked;
+    friendAction(control, async () => {
+      try {
+        await client.friends({ action: 'sharing', enabled });
+        sharingRevision++;
+        sharedScoreEnabled = enabled;
+      } finally { control.checked = sharedScoreEnabled; }
+    });
+  });
+  window.addEventListener('slice-pop:intro-finished', openIncomingInvite);
   el('accountBtn').addEventListener('click', () => showAccount());
   el('courtEntryLoginBtn').addEventListener('click', () => {
     if (checkingSession) return;
@@ -390,6 +614,10 @@
   el('courtEntryDialog').addEventListener('cancel', event => { event.preventDefault(); closeCourtEntry(); });
   el('accountBackBtn').addEventListener('click', backFromAccount);
   el('dailyPlayBtn').addEventListener('click', () => { if (dailyReady) play('daily'); });
+  el('lobbyMissionBtn').addEventListener('click', () => {
+    const { mode, surface } = window.TennisSlicePopProgress.status();
+    if (mode !== 'daily' || dailyReady) play(mode, false, false, surface);
+  });
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
   el('rankingMode').addEventListener('change', () => { competition = el('rankingMode').value; loadLeaderboard(); });
@@ -411,6 +639,11 @@
     }
   });
   el('retrySubmitBtn').addEventListener('click', submitPending);
+  el('streakSignupBtn').addEventListener('click', () => {
+    if (player !== null) return;
+    setAuthMode('signup');
+    showAccount();
+  });
   function clearPasswords() {
     for (const id of ['rankingPassword', 'rankingPasswordConfirm', 'newPassword', 'newPasswordConfirm']) el(id).value = '';
   }
@@ -428,7 +661,14 @@
     renderPlayer();
     try { await action(); }
     catch (error) { el('accountStatus').textContent = errorText(error); }
-    finally { authBusy = false; renderPlayer(); }
+    finally {
+      authBusy = false;
+      renderPlayer();
+      if (accountFromFriends && profileComplete() && el('accountDialog').open) {
+        accountFromFriends = false;
+        showFriends();
+      }
+    }
   }
   el('authLoginMode').addEventListener('click', () => setAuthMode('login'));
   el('authSignUpMode').addEventListener('click', () => setAuthMode('signup'));
@@ -479,12 +719,21 @@
   });
   el('nicknameForm').addEventListener('submit', async event => {
     event.preventDefault();
-    if (player?.nickname) { el('accountStatus').textContent = t('fixedNickname'); return; }
-    const nickname = el('rankingNickname').value;
+    if (profileComplete()) return;
+    const nickname = player?.nickname || el('rankingNickname').value;
+    const nationality = player?.nationality || countryPicker.getValue();
+    const gender = player?.gender || el('profileGender').value;
+    if (!profile.valid(nationality, gender)) {
+      if (!nationality) el('profileCountry').setAttribute('aria-invalid', 'true');
+      el('accountStatus').textContent = t(nationality ? 'profileRequired' : 'profileCountryRequired');
+      el(!nationality ? 'profileCountry' : 'profileGender').focus();
+      return;
+    }
     await authAction(async () => {
-      player = await client.saveNickname(nickname);
+      player = await client.saveProfile({ nickname, nationality, gender });
       renderPlayer();
-      el('accountStatus').textContent = t('nicknameSaved');
+      showProfileDetails();
+      el('accountStatus').textContent = t('profileSaved');
     });
   });
   el('signOutBtn').addEventListener('click', async () => {
@@ -492,6 +741,8 @@
       await client.signOut();
       ++playerRequest;
       player = null;
+      sharedScoreEnabled = false;
+      clearInviteLink();
       recoveryMode = false;
       clearPasswords();
       el('rankingEmail').value = '';
@@ -529,6 +780,8 @@
         await client.deleteAccount('APAGAR');
         ++playerRequest;
         player = null;
+        sharedScoreEnabled = false;
+        clearInviteLink();
         recoveryMode = false;
         clearPasswords();
         el('rankingEmail').value = '';
@@ -538,22 +791,36 @@
     });
   });
   el('accountDialog').addEventListener('cancel', event => {
-    if (deletingAccount || accountFromEntry) { event.preventDefault(); backFromAccount(); }
+    if (deletingAccount || accountFromEntry || accountFromFriends) { event.preventDefault(); backFromAccount(); }
   });
-  el('accountDialog').addEventListener('close', () => { clearPasswords(); setDeleteConfirmation(false); });
+  el('accountDialog').addEventListener('close', () => { countryPicker.close(); clearPasswords(); setDeleteConfirmation(false); });
   window.addEventListener('slice-pop:language-changed', () => {
     renderPlayer();
+    countryPicker.localise(i18n.language);
+    if (el('friendsDialog').open) loadFriends();
     refreshDaily();
   });
   window.addEventListener('slice-pop:auth-changed', async () => {
     await refreshPlayer();
     if (el('rankingDialog').open) loadLeaderboard();
+    if (el('friendsDialog').open) loadFriends();
   });
-  window.addEventListener('online', () => { refreshPlayer(); refreshDaily(); if (el('rankingDialog').open) loadLeaderboard(); });
-  window.addEventListener('offline', () => { renderPlayer(); refreshDaily(); if (el('rankingDialog').open) loadLeaderboard(); });
+  window.addEventListener('online', async () => {
+    await refreshPlayer();
+    refreshDaily();
+    if (el('rankingDialog').open) loadLeaderboard();
+    if (el('friendsDialog').open) loadFriends();
+  });
+  window.addEventListener('offline', () => {
+    renderPlayer();
+    refreshDaily();
+    if (el('rankingDialog').open) loadLeaderboard();
+    if (el('friendsDialog').open) loadFriends();
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && core.lisbonDay() !== displayedDay) refreshDaily();
   });
+  countryPicker.localise(i18n.language);
   refreshPlayer();
   refreshDaily();
 })();

@@ -3,6 +3,7 @@
   'use strict';
   const { LocalisedError } = root.TennisSlicePopI18n;
   function authError(error) {
+    if (error?.message === 'TSP_PROFILE_LOCKED') return new LocalisedError('profileFixed');
     const messages = {
       invalid_credentials: 'invalidCredentials',
       email_not_confirmed: 'emailNotConfirmed',
@@ -72,7 +73,13 @@
           nickname = root.TennisSlicePopRanking.normalizeNickname(user.user_metadata.nickname);
         }
       } catch (_) { /* Invalid legacy metadata is treated as an unset nickname. */ }
-      return { nickname };
+      const { nationality, gender } = user.user_metadata || {};
+      const profile = root.TennisSlicePopProfile;
+      const details = { nickname };
+      if (profile?.validNationality(nationality)) details.nationality = nationality;
+      if (profile?.validGender(gender)) details.gender = gender;
+      if (details.nationality && details.gender) details.id = user.id;
+      return details;
     }
     async function request(method, input) {
       await ready;
@@ -137,6 +144,30 @@
         if (existing.nickname) throw new LocalisedError('fixedNickname');
         const data = await request('updateUser', { data: { nickname: normalized } });
         return player(data.user);
+      },
+      async saveProfile({ nickname, nationality, gender }) {
+        if (!root.TennisSlicePopProfile.valid(nationality, gender)) throw new LocalisedError('profileRequired');
+        const existing = player((await request('getUser')).user);
+        if (!existing) throw new LocalisedError('nicknameNeedsLogin');
+        if ((existing.nationality && nationality !== existing.nationality) ||
+            (existing.gender && gender !== existing.gender)) throw new LocalisedError('profileFixed');
+        if (existing.nickname && existing.nationality && existing.gender) return existing;
+        const data = await request('updateUser', {
+          data: { nickname: existing.nickname || root.TennisSlicePopRanking.normalizeNickname(nickname), nationality, gender },
+        });
+        return player(data.user);
+      },
+      async friends(input) {
+        await ready;
+        const { data, error } = await client.rpc('tennis_slice_pop_friends', { payload: input });
+        if (!error) return data;
+        const labels = {
+          TSP_FRIENDS_PROFILE: 'friendsProfile',
+          TSP_INVITE_INVALID: 'friendsInviteInvalid',
+          TSP_INVITE_SELF: 'friendsInviteSelf',
+          TSP_FRIENDS_LOGIN: 'friendsLogin',
+        };
+        throw new LocalisedError(error.code === 'PGRST202' ? 'friendsUnavailable' : labels[error.message] || 'genericError');
       },
       async signOut() {
         await ready;

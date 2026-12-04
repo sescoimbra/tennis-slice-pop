@@ -3,6 +3,45 @@
   const storageKey = 'slice-pop-language';
   const localeIndex = Object.freeze({ 'en-GB': 0, 'pt-PT': 1, 'es-ES': 2, 'fr-FR': 3 });
   const translations = {
+    profileNationality: ["NATIONALITY", "NACIONALIDADE", "NACIONALIDAD", "NATIONALITÉ"],
+    profileCountrySearch: ["Type a country name", "Escreve o nome do país", "Escribe el nombre del país", "Saisis le nom du pays"],
+    profileCountryEmpty: ["No matching countries.", "Nenhum país encontrado.", "No se ha encontrado ningún país.", "Aucun pays trouvé."],
+    profileCountryRequired: ["Choose a country from the list.", "Seleciona um país da lista.", "Selecciona un país de la lista.", "Choisis un pays dans la liste."],
+    profileGender: ["GENDER", "GÉNERO", "GÉNERO", "GENRE"],
+    profileChooseGender: ["Choose a gender option", "Seleciona uma opção de género", "Selecciona una opción de género", "Choisis une option de genre"],
+    profileWoman: ["Woman", "Mulher", "Mujer", "Femme"],
+    profileMan: ["Man", "Homem", "Hombre", "Homme"],
+    profileNonbinary: ["Non-binary", "Não binário", "No binario", "Non binaire"],
+    profileOther: ["Another gender", "Outro género", "Otro género", "Autre genre"],
+    profileUndisclosed: ["Prefer not to say", "Prefiro não indicar", "Prefiero no indicarlo", "Je préfère ne pas répondre"],
+    profilePrivate: ["Your nationality and gender are private and permanent once saved.", "A nacionalidade e o género são privados e ficam definitivos depois de guardados.", "Tu nacionalidad y tu género son privados y quedan fijados al guardarlos.", "Ta nationalité et ton genre restent privés et deviennent définitifs une fois enregistrés."],
+    profileFixed: ["Your saved nationality and gender are permanent.", "A nacionalidade e o género já guardados são definitivos.", "Tu nacionalidad y tu género ya guardados son definitivos.", "Ta nationalité et ton genre déjà enregistrés sont définitifs."],
+    profileSave: ["SAVE PROFILE", "GUARDAR PERFIL", "GUARDAR PERFIL", "ENREGISTRER LE PROFIL"],
+    profileSaved: ["Profile saved.", "Perfil guardado.", "Perfil guardado.", "Profil enregistré."],
+    profileRequired: ["Choose your nationality and a gender option.", "Seleciona a nacionalidade e uma opção de género.", "Selecciona tu nacionalidad y una opción de género.", "Choisis ta nationalité et une option de genre."],
+    friendsTitle: ["Friends", "Amigos", "Amigos", "Amis"],
+    friendsLogin: ["Log in or create an account to add friends.", "Inicia sessão ou cria uma conta para adicionar amigos.", "Inicia sesión o crea una cuenta para añadir amigos.", "Connecte-toi ou crée un compte pour ajouter des amis."],
+    friendsProfile: ["Complete your profile to add friends.", "Completa o perfil para adicionar amigos.", "Completa tu perfil para añadir amigos.", "Complète ton profil pour ajouter des amis."],
+    friendsComplete: ["COMPLETE PROFILE", "COMPLETAR PERFIL", "COMPLETAR PERFIL", "COMPLÉTER LE PROFIL"],
+    friendsUnavailable: ["Friends is currently unavailable.", "A área Amigos ainda não está disponível.", "La sección Amigos aún no está disponible.", "La section Amis est actuellement indisponible."],
+    friendsInviteInfo: ["Send a one-use link to a friend. It expires after seven days.", "Envia um link de utilização única a um amigo. Expira ao fim de sete dias.", "Envía un enlace de un solo uso a un amigo. Caduca a los siete días.", "Envoie un lien à usage unique à un ami. Il expire au bout de sept jours."],
+    friendsInvite: ["GET INVITE LINK", "OBTER LINK DE CONVITE", "OBTENER ENLACE DE INVITACIÓN", "OBTENIR UN LIEN D’INVITATION"],
+    friendsCopy: ["Copy link", "Copiar link", "Copiar enlace", "Copier le lien"],
+    friendsCopied: ["Invite link copied.", "Link de convite copiado.", "Enlace de invitación copiado.", "Lien d’invitation copié."],
+    friendsCopyManual: ["The link is selected. You can copy it now.", "O link está selecionado. Já o podes copiar.", "El enlace está seleccionado. Ya puedes copiarlo.", "Le lien est sélectionné. Tu peux le copier."],
+    friendsRevoke: ["Revoke link", "Revogar link", "Revocar enlace", "Révoquer le lien"],
+    friendsInviteFrom: ["{name} invited you to become friends.", "{name} enviou-te um convite de amizade.", "{name} te ha enviado una invitación de amistad.", "{name} t’a envoyé une invitation."],
+    friendsInviteInvalid: ["This invite has expired, been used or been revoked.", "Este convite expirou, já foi usado ou foi revogado.", "Esta invitación ha caducado, ya se ha usado o se ha revocado.", "Cette invitation a expiré, a déjà été utilisée ou a été révoquée."],
+    friendsInviteSelf: ["This is your own invite. Send it to a friend.", "Este convite é teu. Envia-o a um amigo.", "Esta invitación es tuya. Envíala a un amigo.", "C’est ton invitation. Envoie-la à un ami."],
+    friendsAccept: ["ACCEPT INVITATION", "ACEITAR CONVITE", "ACEPTAR INVITACIÓN", "ACCEPTER L’INVITATION"],
+    friendsIgnore: ["Dismiss invitation", "Dispensar convite", "Descartar invitación", "Ignorer l’invitation"],
+    friendsEmpty: ["No friends yet.", "Ainda não tens amigos adicionados.", "Aún no has añadido amigos.", "Tu n’as pas encore ajouté d’amis."],
+    friendsShareScore: ["Share my best score from future matches", "Partilhar o meu melhor resultado das próximas partidas", "Compartir mi mejor resultado de las próximas partidas", "Partager mon meilleur score à partir de mes prochains matchs"],
+    friendsNoScore: ["No shared score", "Sem resultado partilhado", "Sin resultado compartido", "Aucun score partagé"],
+    friendsScore: ["Best: {n}", "Recorde: {n}", "Récord: {n}", "Record : {n}"],
+    friendsRemove: ["Remove", "Remover", "Eliminar", "Retirer"],
+    friendsRemoveName: ["Remove {name} from friends", "Remover {name} dos amigos", "Eliminar a {name} de tus amigos", "Retirer {name} de tes amis"],
+    friendsPrivacy: ["Your nationality and gender are stored with your account and are private. Friends you connect with through an invitation see your nickname and any score you opt to share. Friendship links, active invitations and shared scores are deleted with your game account.", "A nacionalidade e o género ficam guardados na conta e são privados. Os amigos que adicionares por convite veem o teu nome de jogador e o recorde que decidires partilhar. Ao eliminares a conta, são apagadas as ligações de amizade, os convites ativos e os resultados partilhados.", "Tu nacionalidad y tu género se guardan en tu cuenta y son privados. Los amigos que añadas mediante una invitación ven tu nombre de jugador y el récord que decidas compartir. Al eliminar tu cuenta, se borran las amistades, las invitaciones activas y los resultados compartidos.", "Ta nationalité et ton genre sont enregistrés dans ton compte et restent privés. Les amis que tu ajoutes par invitation voient ton pseudo et le record que tu choisis de partager. La suppression de ton compte efface les liens d’amitié, les invitations actives et les scores partagés."],
     metaDescription: ["Tennis Slice Pop: a free online tennis game. Test your reflexes, hit ACEs, beat your best rally and challenge your friends.", "Tennis Slice Pop: jogo de ténis online grátis. Testa os teus reflexos, apanha ACEs, supera o teu melhor rally e desafia os teus amigos.", "Tennis Slice Pop: un juego de tenis gratis en línea. Pon a prueba tus reflejos, consigue ACEs, supera tu mejor rally y reta a tus amigos.", "Tennis Slice Pop : un jeu de tennis gratuit en ligne. Teste tes réflexes, réussis des ACEs, bats ton meilleur rally et défie tes amis."],
     pageTitle: ["Tennis Slice Pop — Free online tennis game", "Tennis Slice Pop — Jogo de ténis online grátis", "Tennis Slice Pop — Juego de tenis gratis en línea", "Tennis Slice Pop — Jeu de tennis gratuit en ligne"],
     shareDescription: ["Test your reflexes, hit ACEs, beat your best rally and challenge your friends.", "Testa os teus reflexos, apanha ACEs, supera o teu melhor rally e desafia os teus amigos.", "Pon a prueba tus reflejos, consigue ACEs, supera tu mejor rally y reta a tus amigos.", "Teste tes réflexes, réussis des ACEs, bats ton meilleur rally et défie tes amis."],
@@ -70,12 +109,9 @@
     maxRally: ["best rally", "rally máx.", "mejor rally", "meilleur rally"],
     hits: ["hits", "acertos", "aciertos", "frappes réussies"],
     best: ["personal best", "recorde", "récord", "record"],
-    playAgain: ["PLAY AGAIN", "JOGAR OUTRA VEZ", "JUGAR DE NUEVO", "REJOUER"],
+    playAgain: ["ONE MORE", "MAIS UMA", "UNA MÁS", "ENCORE UNE"],
     challengeFriend: ["CHALLENGE A FRIEND", "DESAFIAR UM AMIGO", "RETAR A UN AMIGO", "DÉFIER UN AMI"],
     changeCourt: ["CHANGE COURT", "MUDAR DE COURT", "CAMBIAR DE PISTA", "CHANGER DE COURT"],
-    copyInstructions: ["Copy this link and send it to a friend:", "Copia este link e envia a um amigo:", "Copia este enlace y envíaselo a un amigo:", "Copie ce lien et envoie-le à un ami :"],
-    copyLink: ["COPY LINK", "COPIAR LINK", "COPIAR ENLACE", "COPIER LE LIEN"],
-    localResult: ["Free play · personal best saved on this device.", "Partida livre · recorde guardado neste dispositivo.", "Juego libre · récord guardado en este dispositivo.", "Jeu libre · record enregistré sur cet appareil."],
     loginToRank: ["LOG IN TO COMPETE", "INICIAR SESSÃO PARA COMPETIR", "INICIA SESIÓN PARA COMPETIR", "CONNECTE-TOI POUR PARTICIPER"],
     retrySubmission: ["TRY SUBMITTING AGAIN", "VOLTAR A TENTAR ENVIAR", "VOLVER A ENVIAR", "RÉESSAYER L’ENVOI"],
     everyoneCourt: ["THE COURT IS FOR EVERYONE", "O COURT É DE TODOS", "LA PISTA ES DE TODOS", "LE COURT EST À TOUT LE MONDE"],
@@ -119,7 +155,7 @@
     savePassword: ["SAVE PASSWORD", "GUARDAR PALAVRA-PASSE", "GUARDAR CONTRASEÑA", "ENREGISTRER LE MOT DE PASSE"],
     yourData: ["YOUR DATA", "OS TEUS DADOS", "TUS DATOS", "TES DONNÉES"],
     onThisDevice: ["On this device", "Neste dispositivo", "En este dispositivo", "Sur cet appareil"],
-    localPrivacy: ["Your personal best, court surface, language and sound, music and vibration preferences are saved in this browser. You can remove them in your browser’s site data settings.", "O teu recorde, o piso, o idioma e as preferências de áudio, música e vibração ficam guardados neste navegador. Podes removê-los nas definições de dados do site.", "Tu récord, la superficie de la pista, el idioma y las preferencias de sonido, música y vibración se guardan en este navegador. Puedes borrarlos en los ajustes de datos del sitio.", "Ton record, la surface du court, la langue et les réglages de son, de musique et de vibration sont enregistrés dans ce navigateur. Tu peux les effacer dans les paramètres de données du site."],
+    localPrivacy: ["Your personal best, best rally, daily mission progress, streak, last tip, court surface, language and sound, music and vibration preferences are saved in this browser. You can remove them in your browser’s site data settings.", "O teu recorde, o melhor rally, o progresso nas missões diárias, a sequência de dias, a última dica, o piso, o idioma e as preferências de áudio, música e vibração ficam guardados neste navegador. Podes removê-los nas definições de dados do site.", "Tu récord, tu mejor rally, el progreso en las misiones diarias, la racha, el último consejo, la superficie, el idioma y las preferencias de sonido, música y vibración se guardan en este navegador. Puedes borrarlos en los ajustes de datos del sitio.", "Ton record, ton meilleur rally, ta progression dans les missions du jour, ta série de jours, le dernier conseil, la surface, la langue et les réglages de son, de musique et de vibration sont enregistrés dans ce navigateur. Tu peux les effacer dans les paramètres de données du site."],
     playerAccount: ["Player account", "Conta de jogador", "Cuenta de jugador", "Compte joueur"],
     playerPrivacy: ["You can play without an account. If you sign up, Supabase manages your email, authentication and chosen nickname. If you log in with Google, Google provides the account details required for authentication. Your nickname is permanent once saved. Your session is saved in this browser until you log out or it expires.", "Podes jogar sem conta. Ao criares uma conta, o Supabase gere o teu email, a autenticação e o nome de jogador que escolheres. Se iniciares sessão com o Google, este serviço fornece os dados necessários à autenticação. Depois de guardares o nome de jogador, não o podes alterar. A sessão fica guardada neste navegador até a terminares ou até expirar.", "Puedes jugar sin cuenta. Si creas una, Supabase gestiona tu correo, tu autenticación y el nombre de jugador que elijas. Si inicias sesión con Google, Google facilita los datos necesarios para autenticarte. Una vez guardado, el nombre de jugador es definitivo. La sesión se guarda en este navegador hasta que la cierres o caduque.", "Tu peux jouer sans compte. Si tu en crées un, Supabase gère ton adresse e-mail, ton authentification et le pseudo que tu choisis. Si tu te connectes avec Google, Google fournit les données nécessaires à l’authentification. Une fois enregistré, ton pseudo est définitif. Ta session est conservée dans ce navigateur jusqu’à ta déconnexion ou son expiration."],
     deletePrivacyTitle: ["Deleting your account", "Eliminar a conta", "Eliminar tu cuenta", "Supprimer ton compte"],
@@ -147,15 +183,41 @@
     rookie: ["Rookie", "Caloiro", "Principiante", "Débutant"],
     level: ["Level: {name}", "Nível: {name}", "Nivel: {name}", "Niveau : {name}"],
     challengeWon: ["YOU BEAT THE CHALLENGE!", "BATISTE O DESAFIO!", "¡HAS SUPERADO EL RETO!", "DÉFI RELEVÉ !"],
-    challengeWonHint: ["You beat your friend’s score. Share yours with another friend.", "Ganhaste ao teu amigo. Partilha e desafia outro.", "Has superado la puntuación de tu amigo. Comparte la tuya con otro amigo.", "Tu as battu le score de ton ami. Partage le tien avec un autre ami."],
     challengeLost: ["YOU DIDN’T BEAT THE CHALLENGE", "FICASTE ABAIXO DO DESAFIO", "NO HAS SUPERADO EL RETO", "DÉFI NON RELEVÉ"],
-    challengeLostHint: ["Your friend scored {score}. Try again!", "O teu amigo marcou {score} pontos. Tenta outra vez!", "Tu amigo ha conseguido {score} puntos. ¡Inténtalo de nuevo!", "Ton ami a marqué {score} points. Réessaie !"],
-    shareMessage: ["I scored {score} points in Tennis Slice Pop! Can you beat me? ({rank})", "Marquei {score} pontos no Tennis Slice Pop! Consegues bater o meu recorde? ({rank})", "¡He conseguido {score} puntos en Tennis Slice Pop! ¿Puedes superarme? ({rank})", "J’ai marqué {score} points dans Tennis Slice Pop ! Tu peux faire mieux ? ({rank})"],
-    challengeSent: ["Challenge sent!", "Desafio enviado!", "¡Reto enviado!", "Défi envoyé !"],
-    manualShare: ["Copy the link and send it to a friend.", "Copia o link e envia a um amigo.", "Copia el enlace y envíaselo a un amigo.", "Copie le lien et envoie-le à un ami."],
-    linkCopied: ["Link copied! Paste it into a chat.", "Link copiado! Cola num chat.", "¡Enlace copiado! Pégalo en un chat.", "Lien copié ! Colle-le dans une conversation."],
-    copyFailed: ["Select the link above and copy it manually.", "Seleciona o link acima e copia-o manualmente.", "Selecciona el enlace de arriba y cópialo manualmente.", "Sélectionne le lien ci-dessus et copie-le manuellement."],
-    copied: ["✓ COPIED", "✓ COPIADO", "✓ COPIADO", "✓ COPIÉ"],
+    challengeTied: ["CHALLENGE TIED", "DESAFIO EMPATADO", "RETO EMPATADO", "ÉGALITÉ"],
+    nearFriendTied: ["You matched your friend’s score.", "Igualaste a pontuação do teu amigo.", "Has igualado la puntuación de tu amigo.", "Tu as égalé le score de ton ami."],
+    nearFriendWonOne: ["You won the challenge by {n} point.", "Venceste o desafio por {n} ponto.", "Has ganado el reto por {n} punto.", "Tu as remporté le défi avec {n} point d’avance."],
+    nearFriendWonOther: ["You won the challenge by {n} points.", "Venceste o desafio por {n} pontos.", "Has ganado el reto por {n} puntos.", "Tu as remporté le défi avec {n} points d’avance."],
+    nearFriendLostOne: ["You were {n} point short of beating your friend.", "Faltou {n} ponto para venceres o teu amigo.", "Te ha faltado {n} punto para ganar a tu amigo.", "Il te manquait {n} point pour battre ton ami."],
+    nearFriendLostOther: ["You were {n} points short of beating your friend.", "Faltaram {n} pontos para venceres o teu amigo.", "Te han faltado {n} puntos para ganar a tu amigo.", "Il te manquait {n} points pour battre ton ami."],
+    nearRecordWonOne: ["New record! You beat your best by {n} point.", "Novo recorde! Bateste o teu anterior por {n} ponto.", "¡Nuevo récord! Has superado tu mejor marca por {n} punto.", "Nouveau record ! Tu as battu ton record de {n} point."],
+    nearRecordWonOther: ["New record! You beat your best by {n} points.", "Novo recorde! Bateste o teu anterior por {n} pontos.", "¡Nuevo récord! Has superado tu mejor marca por {n} puntos.", "Nouveau record ! Tu as battu ton record de {n} points."],
+    nearRecordLostOne: ["You were {n} point short of your record.", "Faltou {n} ponto para o teu recorde.", "Te ha faltado {n} punto para alcanzar tu récord.", "Il te manquait {n} point pour égaler ton record."],
+    nearRecordLostOther: ["You were {n} points short of your record.", "Faltaram {n} pontos para o teu recorde.", "Te han faltado {n} puntos para alcanzar tu récord.", "Il te manquait {n} points pour égaler ton record."],
+    nearLevelOne: ["{n} point from {level}.", "A {n} ponto de {level}.", "A {n} punto de {level}.", "À {n} point de {level}."],
+    nearLevelOther: ["{n} points from {level}.", "A {n} pontos de {level}.", "A {n} puntos de {level}.", "À {n} points de {level}."],
+    nearRally: ["Rally of {rally}. Your best is {best}.", "Rally de {rally}. O teu melhor é {best}.", "Rally de {rally}. Tu mejor marca es {best}.", "Rally de {rally}. Ton record est de {best}."],
+    tipAce: ["Every ACE gives you two extra seconds.", "Cada ACE dá-te mais dois segundos.", "Cada ACE te da dos segundos extra.", "Chaque ACE te donne deux secondes de plus."],
+    tipRally: ["Ten consecutive hits raise your rally multiplier to x4.", "Dez acertos seguidos sobem o multiplicador do rally para x4.", "Diez aciertos seguidos elevan el multiplicador del rally a x4.", "Dix frappes réussies d’affilée font passer le multiplicateur du rally à x4."],
+    tipOut: ["Let an OUT pass to keep your rally going.", "Deixa passar uma bola OUT para manteres o rally.", "Deja pasar una bola OUT para mantener el rally.", "Laisse passer une balle OUT pour poursuivre ton rally."],
+    tipMatchPoint: ["Match Point brings more balls in the final ten seconds.", "Em Match Point aparecem mais bolas nos últimos dez segundos.", "En Match Point aparecen más bolas en los últimos diez segundos.", "En Match Point, plus de balles apparaissent pendant les dix dernières secondes."],
+    missionToday: ["Daily mission", "Missão diária", "Misión diaria", "Mission du jour"],
+    missionDone: ["Mission completed", "Missão concluída", "Misión completada", "Mission accomplie"],
+    playMission: ["Play mission", "Jogar missão", "Jugar misión", "Jouer la mission"],
+    missionCompleted: ["Daily mission completed!", "Missão diária concluída!", "¡Misión diaria completada!", "Mission du jour accomplie !"],
+    missionRallyFour: ["Reach a rally multiplier of x4.", "Chega a um multiplicador de rally de x4.", "Alcanza un multiplicador de rally de x4.", "Atteins un multiplicateur de rally de x4."],
+    missionRallyFive: ["Reach a rally multiplier of x5.", "Chega a um multiplicador de rally de x5.", "Alcanza un multiplicador de rally de x5.", "Atteins un multiplicateur de rally de x5."],
+    missionAces: ["Hit 3 ACEs in one match.", "Apanha 3 ACEs numa partida.", "Consigue 3 ACEs en una partida.", "Réussis 3 ACEs dans une partie."],
+    missionOut: ["Let 2 OUTs pass while keeping a rally going.", "Deixa passar 2 OUTs enquanto manténs um rally.", "Deja pasar 2 OUTs sin interrumpir un rally.", "Laisse passer 2 OUTs sans interrompre un rally."],
+    missionGrass: ["Finish a match on grass.", "Termina uma partida na relva.", "Termina una partida en hierba.", "Termine une partie sur gazon."],
+    missionDaily: ["Finish the Daily Challenge.", "Termina o Desafio do Dia.", "Termina el Reto del día.", "Termine le Défi du jour."],
+    missionMatchPoint: ["Make 5 hits during Match Point.", "Faz 5 acertos em Match Point.", "Consigue 5 aciertos en Match Point.", "Réussis 5 frappes en Match Point."],
+    progressStreakOne: ["{n} day in a row", "{n} dia seguido", "{n} día seguido", "{n} jour d’affilée"],
+    progressStreakOther: ["{n} days in a row", "{n} dias seguidos", "{n} días seguidos", "{n} jours d’affilée"],
+    streakLocal: ["Your streak is stored on this device for now.", "Por agora, a tua sequência está guardada neste dispositivo.", "Por ahora, tu racha se guarda en este dispositivo.", "Pour l’instant, ta série est enregistrée sur cet appareil."],
+    linkCopied: ["Challenge link copied.", "Link do desafio copiado.", "Enlace del reto copiado.", "Lien du défi copié."],
+    copyFailed: ["COPY FAILED · TRY AGAIN", "FALHOU · TENTA NOVAMENTE", "ERROR AL COPIAR · REINTENTA", "ÉCHEC DE LA COPIE · RÉESSAIE"],
+    copied: ["✓ LINK COPIED", "✓ LINK COPIADO", "✓ ENLACE COPIADO", "✓ LIEN COPIÉ"],
     genericError: ["Couldn’t complete the request. Try again.", "Não foi possível concluir o pedido. Tenta novamente.", "No se ha podido completar la solicitud. Inténtalo de nuevo.", "Impossible de terminer la demande. Réessaie."],
     namedAccount: ["{name}’s account", "Conta de {name}", "Cuenta de {name}", "Compte de {name}"],
     myAccount: ["My account", "A minha conta", "Mi cuenta", "Mon compte"],
@@ -259,6 +321,10 @@
     const message = translations[key][localeIndex[language]];
     return message.replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
   }
+  function tn(key, n, values = {}) {
+    const form = new Intl.PluralRules(language).select(n) === 'one' ? 'One' : 'Other';
+    return t(key + form, { ...values, n: new Intl.NumberFormat(language).format(n) });
+  }
 
   class LocalisedError extends Error {
     constructor(key) {
@@ -292,7 +358,7 @@
     return true;
   }
 
-  root.TennisSlicePopI18n = Object.freeze({ t, apply, select, LocalisedError, get language() { return language; } });
+  root.TennisSlicePopI18n = Object.freeze({ t, tn, apply, select, LocalisedError, get language() { return language; } });
   if (root.document?.documentElement) {
     root.document.documentElement.lang = language;
     if (root.document.readyState !== 'loading') apply();

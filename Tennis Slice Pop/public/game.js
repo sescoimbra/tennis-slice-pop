@@ -7,7 +7,9 @@
 'use strict';
 
 // ---------- Configuração ----------
-const { t, LocalisedError } = window.TennisSlicePopI18n;
+const { t, tn, LocalisedError } = window.TennisSlicePopI18n;
+const progress = globalThis.TennisSlicePopProgress;
+const { lisbonDay } = globalThis.TennisSlicePopRanking;
 const CONFIG = {
   holes: 9,
   roundTime: 60,
@@ -68,12 +70,13 @@ let fxRandom;
 // ---------- Recorde local ----------
 const BEST_SCORE_KEY = 'slice-pop-best';
 
-function readBestScore() {
+function readBestScore(fallback = 0) {
   try {
-    const score = Number(localStorage.getItem(BEST_SCORE_KEY));
-    return Number.isSafeInteger(score) && score >= 0 ? score : 0;
+    const stored = localStorage.getItem(BEST_SCORE_KEY);
+    const score = Number(stored);
+    return stored !== null && Number.isSafeInteger(score) && score >= 0 ? score : fallback;
   } catch (e) {
-    return 0;
+    return fallback;
   }
 }
 
@@ -108,6 +111,7 @@ const State = {
   musicOn: readFeedbackPreference('slice-pop-music', true),
   hapticsOn: readFeedbackPreference('slice-pop-haptics', false),
   best: readBestScore(),
+  hasCompletedRound: false,
   challengeScore: null,
   challengeSeed: null,
   challengeActive: false,
@@ -138,7 +142,10 @@ const bestStat = $('bestStat');
 const bestVal = $('bestVal');
 const challengeBanner = $('challengeBanner');
 const challengeText = $('challengeText');
-const shareHint = $('shareHint');
+const shareBtn = $('shareBtn');
+const shareStatus = $('shareStatus');
+let shareAttempt = 0;
+let shareTimer;
 const matchActionBtn = $('matchActionBtn');
 const matchDialog = $('matchDialog');
 
@@ -419,6 +426,7 @@ function retire(hole, hit) {
     setRoundTimeout(() => { hole.el.classList.remove('hit'); }, 250);
   } else if (hole.type === 'bomb' && State.phase === 'playing') {
     // Evitou-se corretamente a bola OUT sem a tocar: manter o rally.
+    if (State.combo > 0 && roundNow() < roundDeadline) State.outsIgnored++;
     resetComboTimer();
   }
   hole.type = null;
@@ -496,6 +504,7 @@ function handleHit(hole, e) {
     floatText(cx, cy, 'OUT! -30', '#ff3b3b');
   } else {
     State.hits++;
+    if (State.timeLeft <= CONFIG.frenzyStart) State.matchPointHits++;
     State.combo++;
     State.maxCombo = Math.max(State.maxCombo, State.combo);
     const mult = comboMultiplier();
@@ -820,6 +829,9 @@ function startRound(options = {}) {
     State.seed = options.seed;
   }
   State.mode = options.mode === 'daily' ? 'daily' : 'free';
+  State.day = State.mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(options.day) &&
+    Number.isFinite(Date.parse(options.day)) ? options.day : lisbonDay();
+  State.surface = window.TennisSlicePopCourt?.surface || 'clay';
   State.challengeActive = options.challenge === true && State.mode === 'free' && State.challengeScore !== null;
   Music.stop();
   Feedback.reset();
@@ -835,13 +847,16 @@ function startRound(options = {}) {
   State.hits = 0;
   State.goldHits = 0;
   State.bombHits = 0;
+  State.outsIgnored = 0;
+  State.matchPointHits = 0;
   State.timeLeft = CONFIG.roundTime;
   challengesLeft = CONFIG.challengesPerRound;
   pausedDuration = 0;
   roundStartedAt = roundNow();
   roundDeadline = roundStartedAt + CONFIG.roundTime * 1000;
   timerBox.classList.remove('warn');
-  $('shareBox').classList.add('hidden');
+  shareAttempt++;
+  resetShareButton();
   holes.forEach(h => {
     retire(h, false);
     h.cooldownUntil = 0;
@@ -864,7 +879,18 @@ function endRound() {
   const hadOpenDialog = matchDialog.open;
   const duration = Math.max(0, Math.round(Math.min(roundNow(), roundDeadline) - roundStartedAt));
   stopRound('end');
-  State.best = Math.max(State.best, State.score, readBestScore());
+  const savedBest = readBestScore(null);
+  const previousBest = State.hasCompletedRound || savedBest !== null ? Math.max(State.best, savedBest ?? 0) : null;
+  const run = Object.freeze({
+    mode: State.mode, seed: State.seed, score: State.score, hits: State.hits,
+    max_rally: State.maxCombo, gold_hits: State.goldHits, bomb_hits: State.bombHits, duration_ms: duration,
+    level: rankForScore(State.score), surface: State.surface, day: State.day, previousBest,
+    friendTarget: State.challengeActive ? State.challengeScore : null, abandoned: false,
+    outs_ignored: State.outsIgnored, match_point_hits: State.matchPointHits,
+  });
+  const result = progress.complete(run, RANKS);
+  State.hasCompletedRound = true;
+  State.best = Math.max(previousBest ?? 0, State.score);
   saveBestScore(State.best);
   Sfx.end();
 
@@ -873,33 +899,27 @@ function endRound() {
   hitsStat.textContent = State.hits;
   bestStat.textContent = State.best;
   bestVal.textContent = State.best;
-  rankLabel.textContent = t('level', { name: rankForScore(State.score) });
-
-  const beat = State.challengeActive && State.score > State.challengeScore;
-  if (State.challengeActive) {
-    if (beat) {
-      $('endKicker').textContent = t('challengeWon');
-      shareHint.textContent = t('challengeWonHint');
-    } else {
-      $('endKicker').textContent = t('challengeLost');
-      shareHint.textContent = t('challengeLostHint', { score: State.challengeScore });
-    }
-  } else {
-    $('endKicker').textContent = t('gameOver');
-    shareHint.textContent = '';
-  }
+  rankLabel.textContent = t('level', { name: run.level });
+  const outcome = run.friendTarget === null ? 'gameOver'
+    : run.score > run.friendTarget ? 'challengeWon'
+    : run.score < run.friendTarget ? 'challengeLost' : 'challengeTied';
+  $('endKicker').textContent = t(outcome);
+  const { key, n, ...values } = result.feedback;
+  $('resultFeedback').textContent = n === undefined ? t(key, values) : tn(key, n, values);
+  $('resultMission').textContent = result.missionJustCompleted ? t('missionCompleted') : '';
+  $('resultStreak').textContent = result.streak ? tn('progressStreak', result.streak) : '';
   endScreen.classList.remove('hidden');
   if (hadOpenDialog) $('replayBtn').focus({ preventScroll: true });
-  window.dispatchEvent(new CustomEvent('slice-pop:round-ended', { detail: Object.freeze({
-    mode: State.mode,
-    seed: State.seed,
-    score: State.score,
-    hits: State.hits,
-    max_rally: State.maxCombo,
-    gold_hits: State.goldHits,
-    bomb_hits: State.bombHits,
-    duration_ms: duration,
-  }) }));
+  window.dispatchEvent(new CustomEvent('slice-pop:round-ended', { detail: run }));
+}
+
+function refreshProgress() {
+  const { mission, completed, streak } = progress.status();
+  $('lobbyMissionTitle').textContent = t(completed ? 'missionDone' : 'missionToday');
+  $('lobbyMission').textContent = t(mission);
+  $('lobbyMissionAction').textContent = t(completed ? 'playAgain' : 'playMission');
+  $('lobbyMissionBtn').classList.toggle('mission-card-completed', completed);
+  $('lobbyStreak').textContent = streak ? tn('progressStreak', streak) : '';
 }
 
 function rankForScore(s) {
@@ -915,68 +935,54 @@ function buildShareUrl() {
   return url.toString();
 }
 async function shareChallenge() {
+  if (State.phase !== 'end') return;
+  const attempt = ++shareAttempt;
+  resetShareButton();
   const url = buildShareUrl();
-  const text = t('shareMessage', { score: State.score, rank: rankForScore(State.score) });
-  const input = $('shareUrlInput');
-  const box = $('shareBox');
-  input.value = url;
-  box.classList.remove('hidden');
-  if (navigator.share) {
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
     try {
-      await navigator.share({ title: 'Tennis Slice Pop', text, url });
-      shareHint.textContent = t('challengeSent');
-      return;
-    } catch (e) { /* cai abaixo */ }
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch (_) { /* The browser may still support direct copy from a selection. */ }
   }
-  shareHint.textContent = t('manualShare');
+
+  if (attempt !== shareAttempt) return;
+  if (!copied) copied = copyFromSelection(url);
+  setShareLabel(copied ? 'copied' : 'copyFailed');
+  shareStatus.textContent = t(copied ? 'linkCopied' : 'copyFailed');
+  shareTimer = setTimeout(resetShareButton, 2400);
+}
+
+function copyFromSelection(url) {
+  if (typeof document.execCommand !== 'function') return false;
+  const focus = document.activeElement;
+  const field = document.createElement('textarea');
+  field.value = url;
+  field.readOnly = true;
+  field.tabIndex = -1;
+  field.className = 'sr-only';
+  document.body.append(field);
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(url);
-      shareHint.textContent = t('linkCopied');
-    }
-  } catch (e) { /* o utilizador usa o botão COPIAR LINK */ }
-}
-async function copyShareManual() {
-  const input = $('shareUrlInput');
-  // gera o link a partir do score atual (não depende do input estar preenchido)
-  const url = buildShareUrl();
-  input.value = url;
-  const btn = $('copyBtn');
-
-  // 1) API moderna de clipboard (preferida; funciona fora do iframe de preview)
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    try {
-      await navigator.clipboard.writeText(url);
-      shareHint.textContent = t('linkCopied');
-      flashCopyOk(btn, originalText);
-      return;
-    } catch (e) { /* cai para fallback */ }
-  }
-
-  // 2) Fallback: selecionar o input e copiar via execCommand
-  input.classList.remove('hidden');
-  input.removeAttribute('readonly');
-  input.focus();
-  input.select();
-  input.setSelectionRange(0, url.length);
-  input.setAttribute('readonly', '');
-  let ok = false;
-  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-  if (ok) {
-    shareHint.textContent = t('linkCopied');
-    flashCopyOk(btn, originalText);
-  } else {
-    shareHint.textContent = t('copyFailed');
+    field.focus({ preventScroll: true });
+    field.select();
+    return document.execCommand('copy');
+  } catch (_) {
+    return false;
+  } finally {
+    field.remove();
+    focus?.focus({ preventScroll: true });
   }
 }
 
-function flashCopyOk(btn, originalText) {
-  btn.textContent = t('copied');
-  btn.style.filter = 'brightness(1.15)';
-  setTimeout(() => {
-    btn.textContent = t('copyLink');
-    btn.style.filter = '';
-  }, 1600);
+function setShareLabel(key) {
+  shareBtn.dataset.i18n = key;
+  shareBtn.textContent = t(key);
+}
+function resetShareButton() {
+  clearTimeout(shareTimer);
+  setShareLabel('challengeFriend');
+  shareStatus.textContent = '';
 }
 
 function readChallenge() {
@@ -1043,8 +1049,7 @@ function bindEvents() {
     if (window.TennisSlicePopLobby) window.TennisSlicePopLobby.replay();
     else startRound({ seed: State.seed, challenge: State.challengeActive });
   });
-  $('shareBtn').addEventListener('click', () => shareChallenge());
-  $('copyBtn').addEventListener('click', () => copyShareManual());
+  shareBtn.addEventListener('click', shareChallenge);
   matchActionBtn.addEventListener('click', useMatchAction);
   $('matchResumeBtn').addEventListener('click', dismissMatchDialog);
   $('matchAbandonBtn').addEventListener('click', abandonRound);
@@ -1071,6 +1076,7 @@ function bindEvents() {
   window.addEventListener('resize', () => { resizeFx(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) Feedback.reset();
+    else refreshProgress();
     if (Sfx.master) Sfx.master.gain.setTargetAtTime(State.soundOn && !document.hidden ? 1 : 0, Sfx.ctx.currentTime, .02);
     Music.sync();
   });
@@ -1084,6 +1090,7 @@ function bindEvents() {
   document.addEventListener('keydown', unlockAudio, { capture: true });
   document.addEventListener('click', unlockAudio, { capture: true });
   window.addEventListener('slice-pop:intro-finished', () => Music.sync());
+  window.addEventListener('slice-pop:language-changed', refreshProgress);
 }
 
 // ---------- Init ----------
@@ -1095,6 +1102,7 @@ function init() {
   requestAnimationFrame(fxLoop);
   readChallenge();
   bestVal.textContent = State.best || '—';
+  refreshProgress();
   updateHUD();
 }
 
@@ -1108,6 +1116,7 @@ window.TennisSlicePopGame = Object.freeze({
   get hapticsOn() { return State.hapticsOn && Feedback.vibrationSupported; },
   get hapticsSupported() { return Feedback.vibrationSupported; },
   prepareAudio,
+  refreshProgress,
   syncMusic() { Music.sync(); },
   enterCourt() {
     prepareAudio(); Music.sync();

@@ -14,7 +14,7 @@ button:disabled { cursor: default; opacity: .45; }
 .btn-ranking { display: flex; justify-content: space-between; align-items: center; color: var(--led-cyan); border-color: var(--sb-edge); letter-spacing: 1px; }
 #rulesBtn { border: 0; margin-top: 0; padding-bottom: 0; font-size: 10px; }
 .ranking-result { padding: 14px 22px 16px; border-top: 1px solid var(--sb-edge); background: var(--panel-raised); }
-.ranking-result p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ranking-result:not(:has(button:not(.hidden))) { background: none; border: 0; padding: 0 0 12px; }
 .ranking-result button { display: block; margin: 4px auto 0; }
 .ranking-dialog { position: fixed; inset: 0; margin: auto; width: calc(100% - 32px); max-width: 500px; max-height: calc(100dvh - 32px); color: var(--paper); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; text-align: left; }
 .ranking-dialog::backdrop { background: #04140fe6; backdrop-filter: blur(8px); }
@@ -66,6 +66,41 @@ button:disabled { cursor: default; opacity: .45; }
 .field-label { display: block; margin-bottom: 7px; color: var(--led-green); font-size: 11px; font-weight: 600; letter-spacing: 1px; }
 .account-input { width: 100%; min-width: 0; padding: 13px 12px; border: 1px solid #3b5145; border-radius: 8px; background: var(--panel-inset); color: var(--paper); font: 16px var(--font-body); user-select: text; -webkit-user-select: text; }
 .account-input::placeholder { color: #74877c; }
+@font-face {
+  font-family: 'Country Flags';
+  src: url('fonts/TwemojiCountryFlags.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+.country-field { position: relative; }
+.country-flag { font: 20px/1 'Country Flags', var(--font-body); }
+.country-selected-flag { position: absolute; top: 14px; left: 12px; pointer-events: none; }
+.country-selected-flag:not(:empty) + input { padding-left: 42px; }
+.country-options {
+  max-height: min(12rem, 32dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  border: 1px solid var(--sb-edge);
+  border-radius: 8px;
+  background: var(--panel-inset);
+}
+.country-options li { display: flex; align-items: center; gap: 10px; padding: 10px 8px; min-height: 44px; cursor: pointer; border-radius: 4px; }
+.country-options li:hover, .country-options [aria-selected="true"] { background: var(--panel-raised); }
+.country-empty { margin: 6px 0 0; }
+.friends-actions { display: flex; flex-wrap: wrap; gap: 14px; }
+#friendsLinkBox { margin-top: 12px; }
+#friendsInvitePrompt, .friends-sharing { margin-bottom: 16px; }
+.friends-sharing { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; font-size: 14px; }
+.friends-sharing input { margin-top: 3px; accent-color: var(--led-green); }
+.friends-list { list-style: none; padding: 0; }
+.friends-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--sb-edge); }
+.friends-list strong { overflow-wrap: anywhere; }
+.friends-list span { grid-row: 2; color: var(--muted); font-size: 13px; }
+.friends-list button { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
 .account-body .btn-copy { width: 100%; margin-top: 12px; letter-spacing: 1px; }
 .privacy-note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 12px; }
 .account-status { padding: 0 22px; margin-top: 14px; color: var(--led-amber); font-size: 13px; line-height: 1.6; }

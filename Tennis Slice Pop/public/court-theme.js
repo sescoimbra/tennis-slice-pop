@@ -33,6 +33,7 @@
     return true;
   }
   function showLobby() {
+    root.TennisSlicePopGame?.refreshProgress?.();
     document.getElementById('courtSelectScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
     document.getElementById('playBtn')?.focus({ preventScroll: true });

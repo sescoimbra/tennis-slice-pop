@@ -496,9 +496,7 @@ body::before {
 .panel > .final-score,
 .panel > .rank-label,
 .panel > .result-stats,
-.panel > .end-actions,
-.panel > .share-box,
-.panel > .hint {
+.panel > .end-actions {
   margin-left: 22px;
   margin-right: 22px;
 }
@@ -689,8 +687,8 @@ body::before {
   text-transform: uppercase;
 }
 .result-stats {
-  display: flex;
-  justify-content: space-around;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-bottom: 16px;
   gap: 8px;
   background: #06090b;
@@ -699,6 +697,17 @@ body::before {
   padding: 12px 8px;
 }
 .result-stats > div { display: flex; flex-direction: column; gap: 2px; }
+.result-stats > .result-meta {
+  grid-column: 1 / -1;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sb-line);
+  font: 500 12px/1.35 var(--font-cond);
+  color: var(--muted);
+}
+.result-meta:has(p:empty + p:empty), .result-meta p:empty { display: none; }
 .stat-num {
   font-family: var(--font-led);
   font-size: 24px;
@@ -707,41 +716,6 @@ body::before {
   font-variant-numeric: tabular-nums;
 }
 .stat-cap { font-family: var(--font-cond); font-weight: 500; font-size: 9px; letter-spacing: 1.5px; color: rgba(246,255,244,0.4); text-transform: uppercase; }
-.hint { font-family: var(--font-cond); font-size: 11px; letter-spacing: 0.3px; color: rgba(246,255,244,0.55); margin-top: 10px; margin-bottom: 18px; min-height: 14px; }
-
-/* ===== Caixa de partilha ===== */
-.share-box {
-  margin: 12px 22px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: #06090b;
-  border: 1px solid var(--sb-line);
-  border-left: 3px solid var(--led-cyan);
-  border-radius: 8px;
-  padding: 10px 12px;
-}
-.share-box.hidden { display: none; }
-.share-label {
-  font-family: var(--font-cond);
-  font-weight: 500;
-  font-size: 11px;
-  color: rgba(246,255,244,0.7);
-  letter-spacing: 0.3px;
-}
-.share-input {
-  width: 100%;
-  padding: 9px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--sb-edge);
-  background: #03060a;
-  color: var(--led-cyan);
-  font-family: var(--font-led);
-  font-size: 11px;
-  -webkit-user-select: text;
-  user-select: text;
-  outline: none;
-}
 .btn-copy {
   font-family: var(--font-cond);
   font-weight: 700;

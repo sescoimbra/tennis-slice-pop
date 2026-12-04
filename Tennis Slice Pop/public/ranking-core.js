@@ -73,6 +73,8 @@
       resetPassword: email => call('resetPassword', { email }),
       updatePassword: password => call('updatePassword', { password }),
       saveNickname: nickname => call('saveNickname', { nickname: normalizeNickname(nickname) }),
+      saveProfile: details => call('saveProfile', details),
+      friends: details => call('friends', details),
       signOut: () => call('signOut'),
       deleteAccount: confirmation => call('deleteAccount', { confirmation }),
       startMatch: mode => call('startMatch', { mode, rules_version: RULES_VERSION }),
