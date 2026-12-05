@@ -50,8 +50,9 @@ button:disabled { cursor: default; opacity: .45; }
 .ranking-empty p { max-width: 300px; margin: 8px auto 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .ranking-refresh { display: block; margin: 0 auto 18px; }
 .ranking-footer { padding: 18px 22px 22px; border-top: 1px solid var(--sb-edge); background: var(--panel-raised); }
-.ranking-footer p { margin-bottom: 12px; color: var(--muted); font-size: 12px; text-align: center; }
-.ranking-footer .btn-copy { width: 100%; letter-spacing: 1.5px; }
+.ranking-footer p { color: var(--muted); font-size: 12px; text-align: center; }
+.ranking-profile-link.text-button { padding: 0; font: inherit; text-align: left; }
+.ranking-flag { margin-inline-end: 6px; vertical-align: middle; font-size: 15px; }
 .account-dialog { max-width: 420px; }
 .account-body { padding: 0 22px; }
 .account-intro { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 16px; }

@@ -7,6 +7,31 @@
   animation: introFailsafe 1ms 8s forwards;
 }
 .creator-intro[hidden] { display: none; }
+.creator-intro.is-quote {
+  animation: none; overflow-y: auto; place-items: stretch center; cursor: pointer;
+  padding: 24px 24px max(16px, env(safe-area-inset-bottom));
+}
+.intro-quote {
+  display: grid; grid-template-rows: 1fr auto; align-items: center;
+  width: min(100%, 640px); min-width: 0; text-align: center; color: #fff4dd;
+}
+.intro-quote[hidden], .creator-logo[hidden] { display: none; }
+.is-quote .intro-quote { animation: quoteFadeIn 600ms ease-out both; }
+.is-quote-leaving .intro-quote { animation: quoteFadeOut 350ms ease both; }
+.intro-quote figure { margin: 0; }
+.intro-quote blockquote { margin: 0; font: 500 clamp(23px, 5vw, 36px)/1.35 var(--font-cond); overflow-wrap: anywhere; }
+.intro-quote blockquote::before { content: open-quote; }
+.intro-quote blockquote::after { content: close-quote; }
+.intro-quote figcaption { margin-top: 16px; color: #e4d69c; font: 500 17px var(--font-cond); }
+.intro-quote .intro-enter {
+  justify-self: center; min-height: 44px; margin-top: 18px; padding-inline: 16px;
+  color: #777; font: 500 10px var(--font-cond); letter-spacing: .8px;
+  appearance: none; background: transparent; border: 0; box-shadow: none; outline: none;
+  text-decoration: none; text-transform: uppercase;
+}
+.intro-quote .intro-enter:focus-visible { text-decoration: underline; }
+@keyframes quoteFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes quoteFadeOut { to { opacity: 0; } }
 .creator-logo {
   display: block; width: min(82vw, 520px, 72dvh); height: auto;
   object-fit: contain; opacity: 0;
@@ -15,11 +40,12 @@
 }
 .creator-intro.is-visible .creator-logo { opacity: 1; }
 .creator-intro.is-leaving .creator-logo { opacity: 0; transition-duration: 500ms; }
-.creator-intro.is-revealing { opacity: 0; pointer-events: none; }
+.creator-intro.is-revealing { opacity: 0; pointer-events: none; transition-duration: 500ms; }
 @keyframes introFailsafe {
   to { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .creator-intro { display: none; }
+  .creator-intro:not(.is-quote) { display: none; }
   .creator-intro, .creator-logo { transition: none; animation: none; }
+  .is-quote .intro-quote { animation: none; }
 }

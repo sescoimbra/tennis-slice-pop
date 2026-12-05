@@ -133,5 +133,5 @@
     return { close, getValue, localise, setValue };
   }
 
-  root.TennisSlicePopProfile = Object.freeze({ valid, validNationality, validGender, createCountryPicker });
+  root.TennisSlicePopProfile = Object.freeze({ valid, validNationality, validGender, flag, createCountryPicker });
 })(globalThis);

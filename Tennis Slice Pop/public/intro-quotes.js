@@ -1,0 +1,47 @@
+(function (root) {
+  'use strict';
+  const quotes = [
+    ['Novak Djokovic', 'No matter how good you are, you can always improve. That’s the best part.', 'Não importa quão bom sejas, podes sempre melhorar — e essa é a melhor parte.', 'Por muy bueno que seas, siempre puedes mejorar. Y eso es lo mejor.', 'Quel que soit ton niveau, tu peux toujours progresser. C’est le meilleur dans tout ça.'],
+    ['Roger Federer', 'Perfection doesn’t exist, but chasing it is what makes us champions.', 'A perfeição não existe, mas persegui-la é o que nos torna campeões.', 'La perfección no existe, pero perseguirla es lo que nos convierte en campeones.', 'La perfection n’existe pas, mais c’est en la recherchant qu’on devient champion.'],
+    ['Rafael Nadal', 'Fight for every ball as if it were the last point of your life.', 'Luta por cada bola como se fosse o último ponto da tua vida.', 'Lucha por cada bola como si fuera el último punto de tu vida.', 'Bats-toi sur chaque balle comme si c’était le dernier point de ta vie.'],
+    ['Billie Jean King', 'A champion is afraid of losing. Everyone else is afraid of winning.', 'Um campeão tem medo de perder. Todos os outros têm medo de ganhar.', 'Un campeón tiene miedo a perder. Los demás tienen miedo a ganar.', 'Un champion a peur de perdre. Tous les autres ont peur de gagner.'],
+    ['Billie Jean King', 'Pressure is a privilege.', 'A pressão é um privilégio.', 'La presión es un privilegio.', 'La pression est un privilège.'],
+    ['Arthur Ashe', 'Start where you are. Use what you have. Do what you can.', 'Começa onde estás. Usa o que tens. Faz o que podes.', 'Empieza donde estás. Usa lo que tienes. Haz lo que puedas.', 'Commence là où tu es. Utilise ce que tu as. Fais ce que tu peux.'],
+    ['Arthur Ashe', 'Success is a journey, not a destination. The doing is often more important than the outcome.', 'O sucesso é uma viagem, não um destino. O fazer é muitas vezes mais importante do que o resultado.', 'El éxito es un viaje, no un destino. Hacerlo suele ser más importante que el resultado.', 'Le succès est un voyage, pas une destination. Ce que l’on fait compte souvent plus que le résultat.'],
+    ['Serena Williams', 'Defeat is not an option; it’s just a step towards the next victory.', 'A derrota não é uma opção; é apenas um passo para a próxima vitória.', 'La derrota no es una opción; solo es un paso hacia la próxima victoria.', 'La défaite n’est pas une option ; elle n’est qu’une étape vers la prochaine victoire.'],
+    ['Serena Williams', 'I’ve decided I can’t control everything, but I can control how I react.', 'Decidi que não posso controlar tudo, mas posso controlar a forma como reajo.', 'He decidido que no puedo controlarlo todo, pero sí cómo reacciono.', 'J’ai décidé que je ne pouvais pas tout contrôler, mais que je pouvais maîtriser ma façon de réagir.'],
+    ['Andre Agassi', 'Tennis is a mental game. Technique simply carries out what the mind decides.', 'O ténis é um jogo mental; a técnica apenas executa o que a mente decide.', 'El tenis es un juego mental; la técnica solo ejecuta lo que la mente decide.', 'Le tennis est un jeu mental ; la technique ne fait qu’exécuter ce que l’esprit décide.'],
+    ['Pete Sampras', 'What makes a player great is the ability to play their best tennis in the toughest moments.', 'O que faz de alguém um grande jogador é a capacidade de jogar o seu melhor ténis nos momentos mais difíceis.', 'Lo que distingue a un gran jugador es la capacidad de jugar su mejor tenis en los momentos más difíciles.', 'Ce qui fait un grand joueur, c’est sa capacité à jouer son meilleur tennis dans les moments les plus difficiles.'],
+    ['Roger Federer', 'I fear no one, but I respect everyone.', 'Não tenho medo de ninguém, mas respeito todos.', 'No le tengo miedo a nadie, pero respeto a todos.', 'Je n’ai peur de personne, mais je respecte tout le monde.'],
+    ['Rafael Nadal', 'If you don’t train, you don’t deserve to win.', 'Se não treinares, não mereces ganhar.', 'Si no entrenas, no mereces ganar.', 'Si tu ne t’entraînes pas, tu ne mérites pas de gagner.'],
+    ['Venus Williams', 'True greatness happens when no one is watching.', 'A verdadeira grandeza acontece quando ninguém está a olhar.', 'La verdadera grandeza se demuestra cuando nadie mira.', 'La véritable grandeur se révèle quand personne ne regarde.'],
+    ['John McEnroe', 'Win as though you’re used to it. Lose as though you enjoyed it for a change.', 'Ganha como se estivesses habituado; perde como se tivesses gostado para variar.', 'Gana como si estuvieras acostumbrado; pierde como si, para variar, te hubiera gustado.', 'Gagne comme si tu en avais l’habitude. Perds comme si, pour une fois, tu y avais pris plaisir.'],
+    ['Steffi Graf', 'In tennis, the most important point is always the next one.', 'No ténis, o ponto mais importante é sempre o próximo.', 'En el tenis, el punto más importante siempre es el siguiente.', 'Au tennis, le point le plus important est toujours le suivant.'],
+    ['Martina Navratilova', 'Never look back. You’re not going that way.', 'Nunca olhes para trás; não vais nessa direção.', 'Nunca mires atrás; no vas en esa dirección.', 'Ne regarde jamais en arrière ; ce n’est pas par là que tu vas.'],
+    ['Björn Borg', 'The difference between the impossible and the possible lies in a person’s determination.', 'A diferença entre o impossível e o possível reside na determinação de uma pessoa.', 'La diferencia entre lo imposible y lo posible está en la determinación de una persona.', 'La différence entre l’impossible et le possible tient à la détermination de chacun.'],
+    ['Carlos Alcaraz', 'Losing is part of the game. If you can’t accept defeat, you’ll never truly know how to win.', 'Perder faz parte do jogo. Se não aceitares a derrota, nunca saberás realmente vencer.', 'Perder forma parte del juego. Si no aceptas la derrota, nunca sabrás ganar de verdad.', 'Perdre fait partie du jeu. Si tu n’acceptes pas la défaite, tu ne sauras jamais vraiment gagner.'],
+    ['Carlos Alcaraz', 'Play with your head, your heart and your courage.', 'Joga com cabeça, coração e coragem.', 'Juega con cabeza, corazón y valentía.', 'Joue avec ta tête, ton cœur et ton courage.'],
+    ['Iga Świątek', 'Discipline is doing what needs to be done, even when you don’t feel like it.', 'A disciplina é fazer o que precisa de ser feito, mesmo quando não apetece.', 'La disciplina es hacer lo que hay que hacer, incluso cuando no apetece.', 'La discipline, c’est faire ce qu’il faut, même quand on n’en a pas envie.'],
+    ['Jannik Sinner', 'Every opponent brings a different lesson onto the court.', 'Cada adversário traz uma lição diferente para dentro do court.', 'Cada rival trae una lección distinta a la pista.', 'Chaque adversaire apporte une leçon différente sur le court.'],
+    ['Simona Halep', 'Confidence is built point by point, training session by training session.', 'A confiança constrói-se ponto a ponto, treino após treino.', 'La confianza se construye punto a punto, entrenamiento tras entrenamiento.', 'La confiance se construit point par point, entraînement après entraînement.'],
+    ['Stan Wawrinka', 'On court, there are no draws. You either learn or you win.', 'No court, não há empates: ou aprendes ou ganhas.', 'En la pista no hay empates: o aprendes o ganas.', 'Sur le court, il n’y a pas de match nul : tu apprends ou tu gagnes.'],
+    ['Billie Jean King', 'Champions keep playing until they get it right.', 'Os campeões continuam a jogar até acertarem.', 'Los campeones siguen jugando hasta que les sale bien.', 'Les champions continuent à jouer jusqu’à y arriver.'],
+    ['Andy Murray', 'Pain fades. The pride of never giving up lasts forever.', 'A dor passa, o orgulho de nunca ter desistido fica para sempre.', 'El dolor pasa; el orgullo de no haberte rendido dura para siempre.', 'La douleur passe, la fierté de n’avoir jamais abandonné reste à jamais.'],
+    ['Boris Becker', 'Don’t count the points. Make every point count.', 'Não contes os pontos; faz com que cada ponto conte.', 'No cuentes los puntos. Haz que cada punto cuente.', 'Ne compte pas les points. Fais en sorte que chaque point compte.'],
+    ['Mats Wilander', 'Patience is as powerful a weapon as a good serve.', 'A paciência é uma arma tão forte quanto um bom serviço.', 'La paciencia es un arma tan potente como un buen servicio.', 'La patience est une arme aussi puissante qu’un bon service.'],
+    ['Rod Laver', 'A good player adapts to the court. A great player adapts to the moment.', 'Um bom jogador adapta-se ao court; um grande jogador adapta-se ao momento.', 'Un buen jugador se adapta a la pista. Un gran jugador se adapta al momento.', 'Un bon joueur s’adapte au court. Un grand joueur s’adapte au moment.'],
+    ['Ivan Lendl', 'The only way to guarantee you won’t win is to give up before the final point.', 'A única forma de garantir que não vais ganhar é desistir antes do último ponto.', 'La única forma de asegurarte de que no vas a ganar es rendirte antes del último punto.', 'Le seul moyen d’être sûr de ne pas gagner, c’est d’abandonner avant le dernier point.'],
+  ];
+  const languages = ['en-GB', 'pt-PT', 'es-ES', 'fr-FR'];
+
+  root.TennisSlicePopIntroQuotes = Object.freeze({
+    pick() {
+      const [author, ...texts] = quotes[Math.floor(Math.random() * quotes.length)];
+      const index = languages.indexOf(root.TennisSlicePopI18n.language);
+      return {
+        author,
+        text: texts[index < 0 ? 0 : index],
+      };
+    },
+  });
+})(globalThis);

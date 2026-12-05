@@ -914,7 +914,8 @@ function endRound() {
 }
 
 function refreshProgress() {
-  const { mission, completed, streak } = progress.status();
+  const { mission, completed, streak, monthlyBest } = progress.status();
+  $('monthlyBestVal').textContent = monthlyBest ?? '–';
   $('lobbyMissionTitle').textContent = t(completed ? 'missionDone' : 'missionToday');
   $('lobbyMission').textContent = t(mission);
   $('lobbyMissionAction').textContent = t(completed ? 'playAgain' : 'playMission');
@@ -1082,6 +1083,7 @@ function bindEvents() {
   });
   const unlockAudio = event => {
     if (!event.isTrusted) return;
+    if (event.target?.closest?.('#rankingDialog')) return;
     if (event.type === 'keydown' && !['Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(event.key)) return;
     prepareAudio();
     Music.sync();
@@ -1101,7 +1103,7 @@ function init() {
   resizeFx();
   requestAnimationFrame(fxLoop);
   readChallenge();
-  bestVal.textContent = State.best || '—';
+  bestVal.textContent = State.best;
   refreshProgress();
   updateHUD();
 }

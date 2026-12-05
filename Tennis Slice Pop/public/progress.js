@@ -38,9 +38,11 @@
       streak++;
       cursor = calendarDay(cursor, -1);
     }
+    const monthlyScore = read('monthly-best:' + day.slice(0, 7));
     return {
       day, mission: mission.key, mode: mission.mode || 'free', surface: mission.surface,
       completed: Boolean(read('mission:' + day)), streak,
+      monthlyBest: monthlyScore == null ? null : Number(monthlyScore),
     };
   }
 
@@ -85,6 +87,9 @@
     const missionJustCompleted = !read('mission:' + run.day) && mission.achieved(run);
     if (missionJustCompleted) write('mission:' + run.day, true);
     write('played:' + run.day, true);
+    const monthlyKey = 'monthly-best:' + run.day.slice(0, 7);
+    const previousMonthly = read(monthlyKey);
+    if (previousMonthly == null || run.score > Number(previousMonthly)) write(monthlyKey, run.score);
     if (run.max_rally > previousBestRally) write('best-rally', run.max_rally);
     return { feedback, missionJustCompleted, ...status(run.day) };
   }

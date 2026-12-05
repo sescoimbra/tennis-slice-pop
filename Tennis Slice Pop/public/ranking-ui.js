@@ -30,6 +30,7 @@
   } catch (_) { /* The current page can use its link even without storage. */ }
   let player;
   let accountFromFriends = false;
+  let accountFromRanking = false;
   let inviteOpened = false;
   let friendsRequest = 0;
   let sharingRevision = 0;
@@ -40,7 +41,7 @@
   let checkingSession = true;
   let accountFromEntry = false;
   let period = 'day';
-  let competition = 'daily';
+  let rankingSurface = 'clay';
   let activeMatch = null;
   let pendingResult = null;
   let lastPlay = { mode: 'free', ranked: false };
@@ -191,8 +192,7 @@
     for (const dialog of document.querySelectorAll('.ranking-dialog[open]')) dialog.close();
   }
   function resultAction() {
-    if (client.available && online() && (player || !client.authAvailable)) return 'leaderboard';
-    if (player) return 'account';
+    if (client.available && online() && profileComplete()) return 'leaderboard';
     if (player === null && client.authAvailable && online()) return 'login';
     return null;
   }
@@ -201,7 +201,6 @@
     const action = resultAction();
     const labels = {
       leaderboard: 'viewRankings',
-      account: 'myAccountAction',
       login: client.available ? 'loginToRank' : 'login',
     };
     button.classList.toggle('hidden', action === null);
@@ -216,16 +215,15 @@
     el('accountBtn').setAttribute('aria-label', accountLabel);
     el('accountBtn').title = accountLabel;
     el('accountBtn').disabled = checkingSession;
+    el('rankingBtn').disabled = checkingSession;
     el('friendsBtn').disabled = checkingSession;
     el('courtEntryLoginBtn').disabled = checkingSession;
     el('accountMenuLabel').textContent = menuLabel;
-    el('competeBtn').textContent = client.available && player ? t('playRanked') : (player ? t('myAccountAction') : t('loginSignup'));
     el('signInView').classList.toggle('hidden', Boolean(player) || recoveryMode);
     el('profileView').classList.toggle('hidden', !player || recoveryMode);
     el('recoveryView').classList.toggle('hidden', !recoveryMode);
     el('accountTitle').textContent = recoveryMode ? t('resetTitle') : player ? t('profileTitle') : authMode === 'signup' ? t('signupTitle') : authMode === 'reset' ? t('resetTitle') : t('loginTitle');
-    el('rankedPlayBtn').disabled = !client.available || !player?.nickname || starting;
-    el('rankedPlayBtn').classList.toggle('hidden', !client.available);
+    el('profileIntro').textContent = t(profileComplete() ? 'profileIntro' : 'finishProfile');
     el('profileRankingNote').classList.toggle('hidden', client.available);
     el('rankingNickname').value = player?.nickname || '';
     el('rankingNickname').disabled = Boolean(player?.nickname);
@@ -344,7 +342,7 @@
     el('rankingEmptyText').textContent = text;
     el('rankingDialog').setAttribute('aria-busy', String(loading));
   }
-  function appendRankingRow(fragment, row, rank, currentRank) {
+  function appendRankingRow(fragment, row, rank, currentRank, countries) {
     const tr = document.createElement('tr');
     const isCurrentPlayer = rank === currentRank;
     tr.classList.toggle('ranking-current-player', isCurrentPlayer);
@@ -353,10 +351,31 @@
       const td = document.createElement('td');
       td.textContent = String(value ?? '—');
       if (isCurrentPlayer && index === 1) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'text-button ranking-profile-link';
+        link.textContent = td.textContent;
+        link.setAttribute('aria-label', t('namedAccount', { name: link.textContent }));
+        link.addEventListener('click', () => {
+          accountFromRanking = true;
+          showAccount();
+        });
+        td.replaceChildren(link);
         const label = document.createElement('span');
         label.classList.add('sr-only');
         label.textContent = ` · ${t('rankingYou')}`;
         td.appendChild(label);
+      }
+      if (index === 1) {
+        const nationality = row.nationality ?? (isCurrentPlayer ? player?.nationality : null);
+        if (profile.validNationality(nationality)) {
+          const icon = document.createElement('span');
+          icon.className = 'country-flag ranking-flag';
+          icon.setAttribute('role', 'img');
+          icon.setAttribute('aria-label', countries.of(nationality));
+          icon.textContent = profile.flag(nationality);
+          td.prepend(icon);
+        }
       }
       tr.appendChild(td);
     });
@@ -364,6 +383,11 @@
   }
   async function loadLeaderboard() {
     const request = ++boardRequest;
+    if (!profileComplete()) {
+      el('rankingRows').replaceChildren();
+      if (el('rankingDialog').open) showRankings();
+      return;
+    }
     const day = core.lisbonDay();
     el('rankingContext').textContent = formatDay(day, period === 'day'
       ? { day: 'numeric', month: 'long', year: 'numeric' }
@@ -379,7 +403,7 @@
     emptyBoard(t('rankingLoadingTitle'), t('rankingLoadingBody'), true);
     try {
       const response = await client.getLeaderboard({
-        period, mode: competition, limit: leaderboardLimit, rules_version: core.RULES_VERSION,
+        period, mode: 'free', surface: rankingSurface, limit: leaderboardLimit, rules_version: core.RULES_VERSION,
       });
       if (request !== boardRequest) return;
       const rows = Array.isArray(response) ? response : response?.rows;
@@ -392,17 +416,36 @@
         return;
       }
       const fragment = document.createDocumentFragment();
+      const countries = new Intl.DisplayNames(i18n.language, { type: 'region' });
       rows.slice(0, leaderboardLimit).forEach((row, index) => {
-        appendRankingRow(fragment, row, index + 1, currentRank);
+        appendRankingRow(fragment, row, index + 1, currentRank, countries);
       });
-      if (currentRank > leaderboardLimit) appendRankingRow(fragment, currentPlayer, currentRank, currentRank);
+      if (currentRank > leaderboardLimit) appendRankingRow(fragment, currentPlayer, currentRank, currentRank, countries);
       el('rankingRows').replaceChildren(fragment);
       el('rankingEmpty').classList.add('hidden');
     } catch (error) {
       if (request === boardRequest) emptyBoard(t('rankingErrorTitle'), errorText(error));
     }
   }
-  function showRankings() {
+  function selectRankingPeriod(value) {
+    period = value;
+    for (const button of document.querySelectorAll('[data-period]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.period === period));
+    }
+  }
+  function showRankings(useCurrentCourt = false) {
+    if (checkingSession) return;
+    if (!player) {
+      setAuthMode('login');
+      showAccount();
+      return;
+    }
+    if (!profileComplete()) { showAccount(); return; }
+    if (useCurrentCourt) {
+      rankingSurface = window.TennisSlicePopCourt.surface;
+      selectRankingPeriod('day');
+    }
+    for (const option of el('rankingSurface').options) option.selected = option.value === rankingSurface;
     openDialog('rankingDialog');
     loadLeaderboard();
   }
@@ -410,10 +453,14 @@
     el('accountStatus').textContent = message;
     renderPlayer();
     showProfileDetails();
-    el('rankedPlayBtn').textContent = competition === 'daily' ? t('rankedDaily') : t('rankedFree');
     openDialog('accountDialog');
   }
   function enterLobby() {
+    if (player && !profileComplete()) {
+      accountFromEntry = true;
+      showAccount();
+      return;
+    }
     accountFromEntry = false;
     closeDialogs();
     window.TennisSlicePopCourt.showLobby();
@@ -434,10 +481,15 @@
   }
   function backFromAccount() {
     if (deletingAccount) return;
-    if (accountFromFriends) {
+    if (accountFromRanking) {
+      accountFromRanking = false;
+      if (player) showRankings();
+      else el('accountDialog').close();
+    } else if (accountFromFriends) {
       accountFromFriends = false;
       showFriends();
-    } else if (!accountFromEntry) {
+    } else if (!accountFromEntry || player) {
+      accountFromEntry = false;
       el('accountDialog').close();
     } else if (!player && !authBusy && authMode !== 'login') {
       setAuthMode('login');
@@ -451,6 +503,7 @@
 
   async function play(mode = 'free', ranked = false, friend = false, surface) {
     if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !friendChallenge)) return;
+    if (player && !profileComplete()) { showAccount(); return; }
     if (ranked && (!player || !player.nickname)) { showAccount(); return; }
     if (ranked && !client.available) { showAccount(t('rankingUnavailable')); return; }
     if (ranked && pendingResult) {
@@ -461,7 +514,6 @@
     window.TennisSlicePopGame.prepareAudio?.();
     starting = true;
     renderPlayAvailability();
-    el('rankedPlayBtn').disabled = true;
     try {
       let seed = friend ? friendChallenge.seed : window.TennisSlicePopGame.createSeed();
       let session = null;
@@ -496,7 +548,6 @@
       showAccount(errorText(error));
     } finally {
       starting = false;
-      el('rankedPlayBtn').disabled = !client.available || !player?.nickname;
       renderPlayAvailability();
     }
   }
@@ -543,7 +594,7 @@
     challenge: () => play('free', false, true),
     replay: () => play(lastPlay.mode, lastPlay.ranked, lastPlay.friend),
   });
-  el('rankingBtn').addEventListener('click', showRankings);
+  el('rankingBtn').addEventListener('click', () => showRankings(true));
   el('friendsBtn').addEventListener('click', showFriends);
   el('friendsBackBtn').addEventListener('click', () => el('friendsDialog').close());
   el('friendsAccountBtn').addEventListener('click', () => {
@@ -620,19 +671,18 @@
   });
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
-  el('rankingMode').addEventListener('change', () => { competition = el('rankingMode').value; loadLeaderboard(); });
+  el('rankingSurface').addEventListener('change', () => {
+    rankingSurface = el('rankingSurface').value;
+    loadLeaderboard();
+  });
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
-    period = button.dataset.period;
-    document.querySelectorAll('[data-period]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    selectRankingPeriod(button.dataset.period);
     loadLeaderboard();
   }));
   document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
-  el('competeBtn').addEventListener('click', () => showAccount());
-  el('rankedPlayBtn').addEventListener('click', () => play(competition, true));
   el('resultRankingBtn').addEventListener('click', () => {
     const action = resultAction();
-    if (action === 'leaderboard') showRankings();
-    if (action === 'account') showAccount();
+    if (action === 'leaderboard') showRankings(true);
     if (action === 'login') {
       setAuthMode('login');
       showAccount(client.available ? t('practiceResultNote') : '');
@@ -695,12 +745,12 @@
         const result = await client.signUp(email, password);
         clearPasswords();
         await refreshPlayer();
-        el('accountStatus').textContent = result.signedIn ? t('signedUp') : t('checkEmail');
+        el('accountStatus').textContent = result.signedIn ? '' : t('checkEmail');
       } else {
         await client.signInEmail(email, password);
         clearPasswords();
         await refreshPlayer();
-        el('accountStatus').textContent = t('loggedIn');
+        el('accountStatus').textContent = profileComplete() ? t('loggedIn') : '';
       }
     });
   });
@@ -734,6 +784,7 @@
       renderPlayer();
       showProfileDetails();
       el('accountStatus').textContent = t('profileSaved');
+      if (accountFromEntry && profileComplete()) enterLobby();
     });
   });
   el('signOutBtn').addEventListener('click', async () => {
@@ -791,7 +842,7 @@
     });
   });
   el('accountDialog').addEventListener('cancel', event => {
-    if (deletingAccount || accountFromEntry || accountFromFriends) { event.preventDefault(); backFromAccount(); }
+    if (deletingAccount || accountFromEntry || accountFromFriends || accountFromRanking) { event.preventDefault(); backFromAccount(); }
   });
   el('accountDialog').addEventListener('close', () => { countryPicker.close(); clearPasswords(); setDeleteConfirmation(false); });
   window.addEventListener('slice-pop:language-changed', () => {
