@@ -37,12 +37,6 @@
     return nickname;
   }
 
-  function matchPayload(result) {
-    // An explicit projection prevents identity/seed fields being sent as authority.
-    return Object.fromEntries(['score', 'hits', 'max_rally', 'duration_ms', 'gold_hits', 'bomb_hits']
-      .map(key => [key, result[key]]));
-  }
-
   function createClient(adapter = null) {
     const available = Boolean(adapter) && adapter.rankingAvailable !== false;
     const authAvailable = Boolean(adapter) && adapter.authAvailable !== false;
@@ -63,6 +57,7 @@
     }
     return Object.freeze({
       available,
+      rankedPlayAvailable: available && adapter?.rankedPlayAvailable === true,
       authAvailable,
       getPlayer: () => authAvailable ? call('getPlayer') : Promise.resolve(null),
       getDailyChallenge: async () => checkChallenge(await call('getDailyChallenge')),
@@ -77,14 +72,12 @@
       friends: details => call('friends', details),
       signOut: () => call('signOut'),
       deleteAccount: confirmation => call('deleteAccount', { confirmation }),
-      startMatch: mode => call('startMatch', { mode, rules_version: RULES_VERSION }),
-      submitMatch: (sessionId, result) => call('submitMatch', {
-        session_id: sessionId, ...matchPayload(result),
-      }),
+      startMatch: (surface, owner) => call('startMatch', { surface, owner }),
+      submitMatch: (sessionId, inputs, owner) => call('submitMatch', { session_id: sessionId, inputs, owner }),
     });
   }
 
   root.TennisSlicePopRanking = Object.freeze({
-    RULES_VERSION, lisbonDay, practiceChallenge, checkChallenge, normalizeNickname, matchPayload, createClient,
+    RULES_VERSION, lisbonDay, practiceChallenge, checkChallenge, normalizeNickname, createClient,
   });
 })(globalThis);

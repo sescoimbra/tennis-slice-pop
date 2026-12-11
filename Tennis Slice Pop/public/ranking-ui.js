@@ -5,8 +5,6 @@
   const core = window.TennisSlicePopRanking;
   const client = core.createClient(window.TennisSlicePopRankingAdapter);
   const leaderboardLimit = 20;
-  // Keep the shared target separate from new free-play rounds.
-  const friendChallenge = window.TennisSlicePopGame.challenge;
   const el = id => document.getElementById(id);
   const profile = window.TennisSlicePopProfile;
   const countryPicker = profile.createCountryPicker({
@@ -43,9 +41,12 @@
   let period = 'day';
   let rankingSurface = 'clay';
   let activeMatch = null;
-  let pendingResult = null;
+  let localOnly = false;
+  const pendingResults = new Map();
+  const pendingPrefix = 'slice-pop-ranked-replay:';
   let lastPlay = { mode: 'free', ranked: false };
   let dailyReady = false;
+  let dailyCaptionKey = 'preparingDaily';
   let starting = false;
   let submitting = false;
   let boardRequest = 0;
@@ -191,20 +192,12 @@
   function closeDialogs() {
     for (const dialog of document.querySelectorAll('.ranking-dialog[open]')) dialog.close();
   }
-  function resultAction() {
-    if (client.available && online() && profileComplete()) return 'leaderboard';
-    if (player === null && client.authAvailable && online()) return 'login';
-    return null;
-  }
+  const canViewResultLeaderboard = () => client.available && online() && profileComplete();
   function renderResultAction() {
     const button = el('resultRankingBtn');
-    const action = resultAction();
-    const labels = {
-      leaderboard: 'viewRankings',
-      login: client.available ? 'loginToRank' : 'login',
-    };
-    button.classList.toggle('hidden', action === null);
-    button.textContent = action ? `${t(labels[action])} ↗` : '';
+    const showLeaderboard = canViewResultLeaderboard();
+    button.classList.toggle('hidden', !showLeaderboard);
+    button.textContent = showLeaderboard ? `${t('viewRankings')} ↗` : '';
     const streak = window.TennisSlicePopProgress?.status().streak ?? 0;
     el('streakSignup').classList.toggle('hidden', player !== null || !client.authAvailable || streak < 3);
   }
@@ -215,7 +208,11 @@
     el('accountBtn').setAttribute('aria-label', accountLabel);
     el('accountBtn').title = accountLabel;
     el('accountBtn').disabled = checkingSession;
-    el('rankingBtn').disabled = checkingSession;
+    renderPlayAvailability();
+    el('rankingBtn').classList.toggle('hidden', !profileComplete());
+    el('rankingBtn').disabled = checkingSession || !profileComplete();
+    el('lobbyBests').classList.toggle('hidden', !player);
+    window.TennisSlicePopGame.refreshProgress?.();
     el('friendsBtn').disabled = checkingSession;
     el('courtEntryLoginBtn').disabled = checkingSession;
     el('accountMenuLabel').textContent = menuLabel;
@@ -295,6 +292,7 @@
     }
     renderPlayer();
     refreshSharing(request);
+    submitPending();
     if (invite && !inviteOpened && !recoveryMode && !state?.error) {
       openIncomingInvite();
     } else if (accountFromFriends && profileComplete() && !recoveryMode && !authBusy) {
@@ -308,30 +306,45 @@
     }
   }
   function renderPlayAvailability() {
+    const readyProfile = profileComplete();
     el('playBtn').disabled = starting;
-    el('dailyPlayBtn').disabled = starting || !dailyReady;
-    el('lobbyMissionBtn').disabled = starting || (window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
+    el('dailyPlayBtn').disabled = starting || checkingSession || (readyProfile && (!dailyReady || !online()));
+    el('lobbyMissionBtn').disabled = starting || checkingSession ||
+      (readyProfile && online() && window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
     el('challengeBanner').disabled = starting;
+    const dailyButton = el('dailyPlayBtn');
+    const dailyLabel = !checkingSession && !player ? 'dailyLoginAction' : 'dailyChallenge';
+    if (dailyButton.dataset.i18n !== dailyLabel) {
+      dailyButton.dataset.i18n = dailyLabel;
+      dailyButton.textContent = t(dailyLabel);
+    }
+    el('dailyCaption').classList.toggle('hidden', !checkingSession && !player);
+    const caption = t(dailyCaptionKey);
+    if (el('dailyCaption').textContent !== caption) el('dailyCaption').textContent = caption;
     el('playBtn').setAttribute('aria-label', t('playFreeLabel'));
   }
   async function refreshDaily() {
     const request = ++dailyRequest;
     dailyReady = false;
-    el('dailyCaption').textContent = t('preparingDaily');
+    if (!online()) {
+      dailyCaptionKey = 'dailyOffline';
+      renderPlayAvailability();
+      return;
+    }
+    dailyCaptionKey = 'preparingDaily';
     renderPlayAvailability();
     try {
       const challenge = client.available && online()
         ? await client.getDailyChallenge() : await core.practiceChallenge();
       if (request !== dailyRequest) return;
       displayedDay = challenge.day;
-      const caption = !online() ? t('dailyOffline')
-        : client.available ? t('dailyOpen') : t('dailyPractice');
-      el('dailyCaption').textContent = caption;
+      dailyCaptionKey = 'dailyPractice';
       dailyReady = true;
       renderPlayAvailability();
     } catch (error) {
       if (request !== dailyRequest) return;
-      el('dailyCaption').textContent = t('dailyUnavailable');
+      dailyCaptionKey = 'dailyUnavailable';
+      renderPlayAvailability();
     }
   }
 
@@ -455,6 +468,12 @@
     showProfileDetails();
     openDialog('accountDialog');
   }
+  function requirePlayProfile() {
+    if (profileComplete()) return true;
+    if (!player) setAuthMode('login');
+    showAccount();
+    return false;
+  }
   function enterLobby() {
     if (player && !profileComplete()) {
       accountFromEntry = true;
@@ -501,45 +520,62 @@
     }
   }
 
-  async function play(mode = 'free', ranked = false, friend = false, surface) {
-    if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !friendChallenge)) return;
-    if (player && !profileComplete()) { showAccount(); return; }
-    if (ranked && (!player || !player.nickname)) { showAccount(); return; }
-    if (ranked && !client.available) { showAccount(t('rankingUnavailable')); return; }
-    if (ranked && pendingResult) {
-      showAccount(t('submitFirst'));
-      return;
-    }
+  async function play(mode = 'free', ranked = false, friend = false, surface, mission = false) {
+    if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !window.TennisSlicePopGame.challenge)) return;
+    if ((mode === 'daily' || friend || mission) && (checkingSession || !requirePlayProfile())) return;
+    if (mode === 'daily' && !online()) { showAccount(t('modeNeedsConnection')); return; }
+    if (player && !profileComplete() && (online() || mode === 'daily' || friend)) { showAccount(); return; }
     // Unlock audio inside the player's gesture, before seed/session requests.
     window.TennisSlicePopGame.prepareAudio?.();
     starting = true;
     renderPlayAvailability();
     try {
-      let seed = friend ? friendChallenge.seed : window.TennisSlicePopGame.createSeed();
+      if (mission || mode === 'daily') {
+        const owner = player?.id;
+        const current = await client.getPlayer();
+        if (!online()) throw new LocalisedError('modeNeedsConnection');
+        if (!current || current.id !== owner || player?.id !== owner ||
+            !current.nickname || !profile.valid(current.nationality, current.gender)) {
+          await refreshPlayer();
+          requirePlayProfile();
+          return;
+        }
+      }
+      let seed = friend ? await window.TennisSlicePopGame.claimChallenge() : window.TennisSlicePopGame.createSeed();
+      if (seed === null) return;
       let session = null;
       let day;
-      if (ranked) {
-        if (!online()) throw new LocalisedError('rankedOffline');
-        el('accountStatus').textContent = t('reservingMatch');
-        session = await client.startMatch(mode);
-        if (!session || typeof session.session_id !== 'string' || !session.session_id ||
-            session.rules_version !== core.RULES_VERSION || !Number.isInteger(session.seed) ||
-            session.seed < 0 || session.seed > 0xFFFFFFFF) {
-          throw new LocalisedError('matchSetupError');
+      if (ranked && client.rankedPlayAvailable && profileComplete() && online()) {
+        const owner = player.id;
+        const court = surface ?? window.TennisSlicePopCourt.surface;
+        try {
+          const reservation = await client.startMatch(court, owner);
+          if (owner === player?.id && typeof reservation?.session_id === 'string' &&
+              reservation.rules_version === globalThis.TennisSlicePopRankedReplay.VERSION &&
+              Number.isInteger(reservation.seed) && reservation.seed >= 0 && reservation.seed <= 0xFFFFFFFF) {
+            session = { id: reservation.session_id, owner };
+            seed = reservation.seed;
+          }
+        } catch (_) {
+          // A failed reservation still allows ordinary local Free Play.
         }
-        seed = session.seed;
       } else if (mode === 'daily') {
         // Fetch again at play time so a lobby left open across midnight stays current.
         const challenge = client.available && online()
           ? await client.getDailyChallenge() : await core.practiceChallenge();
         seed = challenge.seed;
         day = challenge.day;
+        if (!requirePlayProfile()) return;
+        if (!online()) throw new LocalisedError('modeNeedsConnection');
       }
       activeMatch = session;
-      scorePlayerId = sharedScoreEnabled ? player?.id : null;
-      lastPlay = { mode, ranked, friend };
+      localOnly = !session && mode === 'free' && !friend && (!online() || (ranked && client.rankedPlayAvailable));
+      scorePlayerId = sharedScoreEnabled && online() ? player?.id : null;
+      lastPlay = { mode, ranked };
       closeDialogs();
-      const options = { mode, seed };
+      const options = { mode, seed, missionEligible: profileComplete() && online() };
+      if (!online() && !session) options.streakEligible = false;
+      if (session) options.ranked = true;
       if (day) options.day = day;
       if (friend) options.challenge = true;
       if (surface) window.TennisSlicePopCourt.select(surface);
@@ -552,20 +588,49 @@
     }
   }
 
+  function recoverPending(owner) {
+    try {
+      const prefix = pendingPrefix + owner + ':';
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith(prefix) || pendingResults.has(key)) continue;
+        const sessionId = key.slice(prefix.length);
+        try {
+          const inputs = JSON.parse(localStorage.getItem(key));
+          if (sessionId && Array.isArray(inputs)) pendingResults.set(key, { owner, sessionId, inputs, saved: true });
+        } catch (_) { /* A damaged entry must not block other replays. */ }
+      }
+    } catch (_) { /* Current tab can send without persistent storage. */ }
+  }
+
   async function submitPending() {
-    if (!pendingResult || submitting) return;
+    if (!client.rankedPlayAvailable || !player?.id || submitting) return;
+    const owner = player.id;
+    recoverPending(owner);
+    const entries = [...pendingResults].filter(([, pending]) => pending.owner === owner);
+    if (!entries.length) return;
+    if (!online()) {
+      el('submissionStatus').textContent = t(entries.every(([, pending]) => pending.saved) ? 'resultQueued' : 'resultOnlyInTab');
+      return;
+    }
     submitting = true;
-    const pending = pendingResult;
     el('retrySubmitBtn').classList.add('hidden');
     el('submissionStatus').textContent = t('sendingResult');
     try {
-      const receipt = await client.submitMatch(pending.sessionId, pending.result);
-      if (!receipt || receipt.accepted !== true) throw new LocalisedError('resultUnconfirmed');
-      pendingResult = null;
-      el('submissionStatus').textContent = t('resultAccepted');
+      for (const [key, pending] of entries) {
+        if (player?.id !== owner || !online()) return;
+        const receipt = await client.submitMatch(pending.sessionId, pending.inputs, owner);
+        if (receipt?.accepted !== true && receipt?.rejected !== true) throw new LocalisedError('resultUnconfirmed');
+        pendingResults.delete(key);
+        try { localStorage.removeItem(key); } catch (_) {}
+        if (player?.id === owner) el('submissionStatus').textContent = t(receipt.accepted ? 'resultAccepted' : 'rankedResultRejected');
+      }
     } catch (error) {
-      el('submissionStatus').textContent = errorText(error);
-      el('retrySubmitBtn').classList.remove('hidden');
+      if (player?.id === owner) {
+        el('submissionStatus').textContent = online() ? errorText(error)
+          : t(entries.every(([, pending]) => pending.saved) ? 'resultQueued' : 'resultOnlyInTab');
+        el('retrySubmitBtn').classList.remove('hidden');
+      }
     } finally { submitting = false; }
   }
 
@@ -576,25 +641,32 @@
     }
     scorePlayerId = null;
     el('retrySubmitBtn').classList.add('hidden');
-    if (activeMatch) {
-      pendingResult = { sessionId: activeMatch.session_id, result: core.matchPayload(event.detail) };
+    if (activeMatch && Array.isArray(event.detail.rankedInputs)) {
+      const { id: sessionId, owner } = activeMatch;
+      const inputs = event.detail.rankedInputs;
+      const key = pendingPrefix + owner + ':' + sessionId;
+      let saved = false;
+      try {
+        localStorage.setItem(key, JSON.stringify(inputs));
+        saved = true;
+      } catch (_) {}
+      pendingResults.set(key, { owner, sessionId, inputs, saved });
       activeMatch = null;
       submitPending();
-    } else if (pendingResult) {
-      el('submissionStatus').textContent = t('previousPending');
-      el('retrySubmitBtn').classList.remove('hidden');
     } else {
-      el('submissionStatus').textContent = `${event.detail.mode === 'daily' ? t('dailyPracticeResult') : t('freeResult')} · ${Math.round(event.detail.duration_ms / 1000)}s.`;
+      const label = event.detail.mode === 'daily' ? 'dailyPracticeResult' : localOnly ? 'freeLocalResult' : 'freeResult';
+      el('submissionStatus').textContent = `${t(label)} · ${Math.round(event.detail.duration_ms / 1000)}s.`;
     }
     renderResultAction();
   });
   window.TennisSlicePopLobby = Object.freeze({
     enterCourt,
-    play: () => play('free'),
+    get canPlayDaily() { return profileComplete(); },
+    play: () => play('free', true),
     challenge: () => play('free', false, true),
-    replay: () => play(lastPlay.mode, lastPlay.ranked, lastPlay.friend),
+    replay: () => play(lastPlay.mode, lastPlay.ranked),
   });
-  el('rankingBtn').addEventListener('click', () => showRankings(true));
+  el('rankingBtn').addEventListener('click', () => { if (profileComplete()) showRankings(true); });
   el('friendsBtn').addEventListener('click', showFriends);
   el('friendsBackBtn').addEventListener('click', () => el('friendsDialog').close());
   el('friendsAccountBtn').addEventListener('click', () => {
@@ -664,10 +736,15 @@
   el('courtEntryBackBtn').addEventListener('click', closeCourtEntry);
   el('courtEntryDialog').addEventListener('cancel', event => { event.preventDefault(); closeCourtEntry(); });
   el('accountBackBtn').addEventListener('click', backFromAccount);
-  el('dailyPlayBtn').addEventListener('click', () => { if (dailyReady) play('daily'); });
+  el('dailyPlayBtn').addEventListener('click', () => {
+    if (!checkingSession && (dailyReady || !profileComplete())) play('daily');
+  });
   el('lobbyMissionBtn').addEventListener('click', () => {
+    if (checkingSession || starting) return;
+    if (!requirePlayProfile()) return;
+    if (!online()) { showAccount(t('modeNeedsConnection')); return; }
     const { mode, surface } = window.TennisSlicePopProgress.status();
-    if (mode !== 'daily' || dailyReady) play(mode, false, false, surface);
+    if (mode !== 'daily' || dailyReady) play(mode, false, false, surface, true);
   });
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
@@ -681,12 +758,7 @@
   }));
   document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
   el('resultRankingBtn').addEventListener('click', () => {
-    const action = resultAction();
-    if (action === 'leaderboard') showRankings(true);
-    if (action === 'login') {
-      setAuthMode('login');
-      showAccount(client.available ? t('practiceResultNote') : '');
-    }
+    if (canViewResultLeaderboard()) showRankings(true);
   });
   el('retrySubmitBtn').addEventListener('click', submitPending);
   el('streakSignupBtn').addEventListener('click', () => {
@@ -828,7 +900,16 @@
       renderPlayer();
       try {
         // The server confirmation token predates the localised form.
+        const owner = player.id;
         await client.deleteAccount('APAGAR');
+        if (owner) {
+          recoverPending(owner);
+          for (const [key, pending] of pendingResults) {
+            if (pending.owner !== owner) continue;
+            pendingResults.delete(key);
+            try { localStorage.removeItem(key); } catch (_) {}
+          }
+        }
         ++playerRequest;
         player = null;
         sharedScoreEnabled = false;
@@ -869,9 +950,16 @@
     if (el('friendsDialog').open) loadFriends();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && core.lisbonDay() !== displayedDay) refreshDaily();
+    if (document.hidden) return;
+    if (core.lisbonDay() !== displayedDay) refreshDaily();
+    submitPending();
   });
   countryPicker.localise(i18n.language);
+  if (client.rankedPlayAvailable) {
+    const details = el('rankingPrivacyDetails');
+    details.dataset.i18n = 'replayPrivacy';
+    details.textContent = t('replayPrivacy');
+  }
   refreshPlayer();
   refreshDaily();
 })();

@@ -38,6 +38,13 @@
     document.getElementById('startScreen').classList.remove('hidden');
     document.getElementById('playBtn')?.focus({ preventScroll: true });
   }
+  function showCourtSelection() {
+    document.getElementById('endScreen').classList.add('hidden');
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('courtSelectScreen').classList.remove('hidden');
+    root.TennisSlicePopGame?.syncMusic?.();
+    document.querySelector('[data-surface-option][aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
   function mount() {
     document.querySelectorAll('[data-surface-option]').forEach(button => {
       if (button.dataset.surfaceBound) return;
@@ -48,13 +55,7 @@
       const back = document.getElementById(id);
       if (back && !back.dataset.courtBound) {
         back.dataset.courtBound = 'true';
-        back.addEventListener('click', () => {
-          document.getElementById('endScreen').classList.add('hidden');
-          document.getElementById('startScreen').classList.add('hidden');
-          document.getElementById('courtSelectScreen').classList.remove('hidden');
-          root.TennisSlicePopGame?.syncMusic?.();
-          document.querySelector('[data-surface-option][aria-pressed="true"]')?.focus();
-        });
+        back.addEventListener('click', showCourtSelection);
       }
     }
     const enter = document.getElementById('enterCourtBtn');
@@ -73,5 +74,5 @@
   paint();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
   else mount();
-  root.TennisSlicePopCourt = Object.freeze({ select, mount, showLobby, get surface() { return current; } });
+  root.TennisSlicePopCourt = Object.freeze({ select, mount, showLobby, showCourtSelection, get surface() { return current; } });
 })(globalThis);

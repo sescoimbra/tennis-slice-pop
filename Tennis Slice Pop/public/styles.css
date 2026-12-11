@@ -445,13 +445,17 @@ body::before {
 
 /* ===== Overlays / ecrãs ===== */
 .overlay {
+  --overlay-gutter: 18px;
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding-block: var(--overlay-gutter);
+  padding-inline:
+    max(var(--overlay-gutter), env(safe-area-inset-left))
+    max(var(--overlay-gutter), env(safe-area-inset-right));
   /* mesmo fundo verde piso do jogo, com leve vela para legibilidade */
   background:
     radial-gradient(circle at 22% 18%, rgba(255,255,255,0.04) 0%, transparent 40%),

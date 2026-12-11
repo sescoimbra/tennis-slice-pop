@@ -27,6 +27,7 @@
     logo.removeEventListener('load', revealLogo);
     logo.removeEventListener('error', showQuote);
     intro.removeEventListener('click', leaveQuote);
+    window.removeEventListener?.('slice-pop:challenge-unavailable', finish);
     motion?.removeEventListener?.('change', onMotion);
     intro.removeEventListener('animationend', onFailsafe);
     intro.hidden = true;
@@ -90,7 +91,10 @@
   // Auth captures the return before the SDK removes the callback parameters.
   const auth = window.TennisSlicePopRankingAdapter?.state;
   const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
-  if (auth?.returned || auth?.recovery || navigation?.type === 'reload') { finish(); return; }
+  const usedChallenge = document.getElementById('usedMatchInviteDialog');
+  if (auth?.returned || auth?.recovery || navigation?.type === 'reload' ||
+      usedChallenge?.open) { finish(); return; }
+  window.addEventListener?.('slice-pop:challenge-unavailable', finish, { once: true });
   content.forEach(node => { node.inert = true; });
   motion?.addEventListener?.('change', onMotion);
   intro.addEventListener('animationend', onFailsafe);

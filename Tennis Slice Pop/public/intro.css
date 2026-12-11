@@ -7,6 +7,7 @@
   animation: introFailsafe 1ms 8s forwards;
 }
 .creator-intro[hidden] { display: none; }
+.creator-intro:focus { outline: none; }
 .creator-intro.is-quote {
   animation: none; overflow-y: auto; place-items: stretch center; cursor: pointer;
   padding: 24px 24px max(16px, env(safe-area-inset-bottom));

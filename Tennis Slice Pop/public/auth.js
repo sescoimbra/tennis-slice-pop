@@ -95,9 +95,20 @@
       }
       return password;
     }
+    async function ranking(action, input) {
+      await ready;
+      const { data, error } = await client.functions.invoke('ranking', { body: { ...input, action } });
+      if (error) throw new LocalisedError(action === 'leaderboard' ? 'rankingLoadError' : 'resultUnconfirmed');
+      return data;
+    }
     return Object.freeze({
       authAvailable: true,
-      rankingAvailable: false,
+      rankingAvailable: config.rankingEnabled === true,
+      rankedPlayAvailable: config.rankingEnabled === true,
+      startMatch: input => ranking('start', input),
+      submitMatch: input => ranking('submit', input),
+      getLeaderboard: input => ranking('leaderboard', input),
+      getDailyChallenge: () => root.TennisSlicePopRanking.practiceChallenge(),
       get state() { return { recovery, returned: Boolean(callback), error: initializationError?.message || '' }; },
       async getPlayer() {
         await ready;
@@ -156,6 +167,12 @@
           data: { nickname: existing.nickname || root.TennisSlicePopRanking.normalizeNickname(nickname), nationality, gender },
         });
         return player(data.user);
+      },
+      async matchChallenge(input) {
+        await ready;
+        const { data, error } = await client.rpc('tennis_slice_pop_match_challenge', input);
+        if (error) throw new LocalisedError('matchInviteUnavailable');
+        return data;
       },
       async friends(input) {
         await ready;

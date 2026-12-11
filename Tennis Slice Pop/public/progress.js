@@ -84,9 +84,9 @@
       feedback = { key };
     }
     const mission = missionFor(run.day);
-    const missionJustCompleted = !read('mission:' + run.day) && mission.achieved(run);
+    const missionJustCompleted = run.missionEligible !== false && !read('mission:' + run.day) && mission.achieved(run);
     if (missionJustCompleted) write('mission:' + run.day, true);
-    write('played:' + run.day, true);
+    if (run.streakEligible !== false) write('played:' + run.day, true);
     const monthlyKey = 'monthly-best:' + run.day.slice(0, 7);
     const previousMonthly = read(monthlyKey);
     if (previousMonthly == null || run.score > Number(previousMonthly)) write(monthlyKey, run.score);
