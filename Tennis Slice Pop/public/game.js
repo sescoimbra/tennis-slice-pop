@@ -931,6 +931,11 @@ function endRound() {
   Sfx.end();
 
   finalScore.textContent = State.score;
+  const opponent = $('resultOpponent');
+  opponent.classList.toggle('hidden', run.friendTarget === null);
+  opponent.textContent = run.friendTarget === null ? '' : t('duelOpponentScore', {
+    points: new Intl.NumberFormat(window.TennisSlicePopI18n.language).format(run.friendTarget),
+  });
   maxComboStat.textContent = State.maxCombo;
   hitsStat.textContent = State.hits;
   bestStat.textContent = result.personalBest ?? '–';
@@ -970,11 +975,16 @@ function rankForScore(s) {
 // ---------- Partilha / desafio ----------
 async function buildShareUrl() {
   if (navigator.onLine === false) throw new LocalisedError('modeNeedsConnection');
+  const url = new URL(location.pathname, location.href);
+  if (window.TennisSlicePopLobby?.createResultChallenge) {
+    const id = await window.TennisSlicePopLobby.createResultChallenge();
+    url.searchParams.set('challenge', id);
+    return url.toString();
+  }
   const invite = await window.TennisSlicePopRankingAdapter?.matchChallenge?.({
     action: rankedRound ? 'create_replay' : 'create', points: State.score, ball_seed: State.seed,
   });
   if (!invite?.token) throw new Error('Challenge unavailable');
-  const url = new URL(location.pathname, location.href);
   url.searchParams.set('challenge', invite.token);
   return url.toString();
 }

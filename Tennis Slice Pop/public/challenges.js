@@ -8,7 +8,6 @@
 
   function create(request, play, errorText) {
     let owner = null;
-    let lastOpenedOwner;
     let pending = null;
     let peer = null;
     let activeTab = 'friends';
@@ -16,6 +15,7 @@
     let revision = 0;
     let composeRevision = 0;
     let inboxRequest;
+    let incomingRequest;
 
     function remember(value) {
       pending = value;
@@ -43,7 +43,9 @@
       try { pending = JSON.parse(root.localStorage.getItem(storageKey)); } catch (_) {}
     }
 
-    const status = text => { el('friendsStatus').textContent = text; };
+    const status = text => {
+      el(el('incomingDuelDialog').open ? 'incomingDuelStatus' : 'friendsStatus').textContent = text;
+    };
     const available = () => Boolean(owner) && navigator.onLine !== false;
     const inView = () => el('friendsDialog').open && activeTab === 'challenges';
     const scoreText = points => new Intl.NumberFormat(root.TennisSlicePopI18n.language).format(points);
@@ -91,7 +93,7 @@
       });
     }
 
-    function row(entry, received) {
+    function row(entry, received, incomingLink = false) {
       const item = document.createElement('li');
       const title = document.createElement('strong');
       title.textContent = received
@@ -103,12 +105,14 @@
 
       if (received) {
         if (entry.state === 'pending') {
-          item.append(button('duelPlay', async () => {
+          const playButton = button('duelPlay', async () => {
             if (await play(entry.id)) {
               if (incoming() === entry.id) remember(null);
               refresh();
             }
-          }));
+          });
+          if (incomingLink) playButton.className = 'btn-copy friends-touch';
+          item.append(playButton);
         } else {
           const result = document.createElement('p');
           result.textContent = entry.state === 'completed'
@@ -172,21 +176,30 @@
 
     async function preview() {
       const id = incoming();
-      if (!id || !available()) { el('duelIncoming').replaceChildren(); return; }
+      if (!id || incomingRequest) return;
       const current = revision;
+      const dialog = el('incomingDuelDialog');
+      const prompt = el('duelIncoming');
+      const message = el('incomingDuelStatus');
+      message.textContent = t(available() ? 'connecting' : 'modeNeedsConnection');
+      el('incomingDuelRetry').classList.toggle('hidden', available());
+      if (!available()) return;
+      incomingRequest = true;
       try {
-        const entry = await request('get_challenge', { id });
-        if (current !== revision || !inView() || incoming() !== id) return;
-        const prompt = el('duelIncoming');
-        prompt.replaceChildren(row(entry, true), button('friendsIgnore', () => {
-          remember(null);
-          prompt.replaceChildren();
-        }));
+        const entry = await request('accept_challenge_link', { id });
+        if (current !== revision || !dialog.open || incoming() !== id) return;
+        message.textContent = '';
+        prompt.replaceChildren(row(entry, true, true));
+        refresh();
       } catch (error) {
-        if (current === revision && inView()) {
-          if (error.key === 'duelUnavailable') remember(null);
-          status(errorText(error));
+        if (current === revision && dialog.open) {
+          message.textContent = errorText(error);
+          const invalid = ['duelUnavailable', 'duelClosed', 'friendsBlockedError'].includes(error.key);
+          if (invalid) remember(null);
+          el('incomingDuelRetry').classList.toggle('hidden', invalid);
         }
+      } finally {
+        incomingRequest = false;
       }
     }
 
@@ -203,8 +216,7 @@
     function open() {
       activeTab = 'challenges';
       renderTabs();
-      const current = revision;
-      refresh().then(() => { if (current === revision && inView()) preview(); });
+      refresh();
     }
 
     async function chooseSource(member) {
@@ -255,16 +267,14 @@
       el('duelComposer').classList.add('hidden');
     });
     el('duelReload').addEventListener('click', open);
+    el('incomingDuelRetry').addEventListener('click', preview);
 
     return {
       chooseSource,
       refresh,
       open,
-      takeIncoming() {
-        if (!incoming() || lastOpenedOwner === owner) return false;
-        lastOpenedOwner = owner;
-        return true;
-      },
+      hasIncoming: () => Boolean(incoming()),
+      preview,
       setPlayer(id) {
         if (id === owner) return;
         owner = id;

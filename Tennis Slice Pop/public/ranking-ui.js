@@ -45,6 +45,7 @@
   let friendBoardSurface = 'all';
   let friendsFromBoard = false;
   let activeMatch = null;
+  let shareableResult = null;
   let localOnly = false;
   const pendingResults = new Map();
   const pendingPrefix = 'slice-pop-ranked-replay:';
@@ -81,6 +82,7 @@
     details.textContent = t('friendsPrivacyV2');
     el('friendsRankingPrivacyDetails').classList.toggle('hidden', !client.rankedPlayAvailable);
     el('friendsDuelPrivacyDetails').classList.toggle('hidden', !duels);
+    el('duelLinkPrivacy').classList.toggle('hidden', !duels);
   }
 
   function showProfileDetails() {
@@ -177,10 +179,14 @@
   }
   function openIncomingDuel() {
     if (!duels || checkingSession || recoveryMode || window.TennisSlicePopGame.phase === 'playing' ||
-        !el('creatorIntro').hidden || !duels.takeIncoming()) return false;
-    window.TennisSlicePopCourt.showLobby();
-    showFriends();
-    duels.open();
+        !el('creatorIntro').hidden || !duels.hasIncoming()) return false;
+    accountFromEntry = false;
+    if (!profileComplete()) {
+      if (!el('accountDialog').open) showAccount();
+    } else if (!el('incomingDuelDialog').open) {
+      openDialog('incomingDuelDialog');
+      duels.preview();
+    }
     return true;
   }
   async function friendAction(control, action) {
@@ -237,6 +243,7 @@
     el('streakSignup').classList.toggle('hidden', player !== null || !client.authAvailable || streak < 3);
   }
   function renderPlayer() {
+    duels?.setPlayer(profileComplete() ? player.id : null);
     const menuLabel = player ? (player.nickname || t('myAccount')) : checkingSession ? t('checkingSession')
       : player === null ? t('loginTitle') : t('accountUnavailableTitle');
     const accountLabel = player?.nickname ? t('namedAccount', { name: player.nickname }) : menuLabel;
@@ -256,6 +263,7 @@
     el('recoveryView').classList.toggle('hidden', !recoveryMode);
     el('accountTitle').textContent = recoveryMode ? t('resetTitle') : player ? t('profileTitle') : authMode === 'signup' ? t('signupTitle') : authMode === 'reset' ? t('resetTitle') : t('loginTitle');
     el('profileIntro').textContent = t(profileComplete() ? 'profileIntro' : 'finishProfile');
+    el('duelAuthNotice').classList.toggle('hidden', recoveryMode || !duels?.hasIncoming());
     el('profileRankingNote').classList.toggle('hidden', client.available);
     el('rankingNickname').value = player?.nickname || '';
     el('rankingNickname').disabled = Boolean(player?.nickname);
@@ -311,7 +319,6 @@
       }
       player = result;
       friendsV2?.setPlayer(profileComplete() ? player.id : null);
-      duels?.setPlayer(profileComplete() ? player.id : null);
       if (detailsChanged) showProfileDetails();
     }
     catch (error) {
@@ -331,7 +338,7 @@
     refreshSharing(request);
     submitPending();
     duels?.refresh();
-    if (!state?.error && openIncomingDuel()) return;
+    if ((!state?.error || player) && openIncomingDuel()) return;
     if (incomingFriendInvite() && !inviteOpened && !recoveryMode && !state?.error) {
       openIncomingInvite();
     } else if (accountFromFriends && profileComplete() && !recoveryMode && !authBusy) {
@@ -584,6 +591,11 @@
   }
   function backFromAccount() {
     if (deletingAccount) return;
+    if (duels?.hasIncoming()) {
+      duels.forget();
+      el('accountDialog').close();
+      return;
+    }
     if (accountFromRanking) {
       accountFromRanking = false;
       if (player) showRankings();
@@ -730,6 +742,7 @@
         if (player?.id !== owner || !online()) return;
         const receipt = await client.submitMatch(pending.sessionId, pending.inputs, owner);
         if (receipt?.accepted !== true && receipt?.rejected !== true) throw new LocalisedError('resultUnconfirmed');
+        if (receipt.accepted && typeof receipt.match_id === 'string') pending.matchId = receipt.match_id;
         pendingResults.delete(key);
         try { localStorage.removeItem(key); } catch (_) {}
         if (player?.id === owner) {
@@ -750,6 +763,7 @@
 
   window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; scorePlayerId = null; });
   window.addEventListener('slice-pop:round-ended', event => {
+    shareableResult = null;
     if (scorePlayerId && scorePlayerId === player?.id && sharedScoreEnabled && online()) {
       client.friends({ action: 'score', owner: scorePlayerId, score: Math.max(0, event.detail.score) }).catch(() => {});
     }
@@ -764,7 +778,9 @@
         localStorage.setItem(key, JSON.stringify(duel ? { inputs, duel } : inputs));
         saved = true;
       } catch (_) {}
-      pendingResults.set(key, { owner, sessionId, inputs, saved, duel });
+      const pending = { owner, sessionId, inputs, saved, duel };
+      pendingResults.set(key, pending);
+      if (!duel) shareableResult = pending;
       activeMatch = null;
       submitPending();
     } else {
@@ -775,6 +791,12 @@
   });
   window.TennisSlicePopLobby = Object.freeze({
     enterCourt,
+    get hasIncomingDuel() { return Boolean(duels?.hasIncoming()); },
+    createResultChallenge: duels ? async () => {
+      if (!shareableResult?.matchId || shareableResult.owner !== player?.id) throw new LocalisedError('duelShareVerified');
+      const { id } = await client.friendsV2('create_challenge', { run_id: shareableResult.matchId });
+      return id;
+    } : undefined,
     get canPlayDaily() { return profileComplete(); },
     play: () => play('free', true),
     challenge: () => play('free', false, true),
@@ -858,6 +880,15 @@
     });
   });
   window.addEventListener('slice-pop:intro-finished', () => { if (!openIncomingDuel()) openIncomingInvite(); });
+  el('incomingDuelBack').addEventListener('click', () => {
+    duels?.forget();
+    el('incomingDuelDialog').close();
+    window.TennisSlicePopCourt.showCourtSelection();
+  });
+  el('incomingDuelDialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    el('incomingDuelBack').click();
+  });
   el('accountBtn').addEventListener('click', () => showAccount());
   el('courtEntryLoginBtn').addEventListener('click', () => {
     if (checkingSession) return;
@@ -1000,7 +1031,7 @@
       renderPlayer();
       showProfileDetails();
       el('accountStatus').textContent = t('profileSaved');
-      if (accountFromEntry && profileComplete()) enterLobby();
+      if (!openIncomingDuel() && accountFromEntry && profileComplete()) enterLobby();
     });
   });
   el('signOutBtn').addEventListener('click', async () => {
@@ -1073,7 +1104,10 @@
     });
   });
   el('accountDialog').addEventListener('cancel', event => {
-    if (deletingAccount || accountFromEntry || accountFromFriends || accountFromRanking) { event.preventDefault(); backFromAccount(); }
+    if (deletingAccount || accountFromEntry || accountFromFriends || accountFromRanking || duels?.hasIncoming()) {
+      event.preventDefault();
+      backFromAccount();
+    }
   });
   el('accountDialog').addEventListener('close', () => { countryPicker.close(); clearPasswords(); setDeleteConfirmation(false); });
   window.addEventListener('slice-pop:language-changed', () => {

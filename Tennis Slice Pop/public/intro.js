@@ -93,7 +93,7 @@
   const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
   const usedChallenge = document.getElementById('usedMatchInviteDialog');
   if (auth?.returned || auth?.recovery || navigation?.type === 'reload' ||
-      usedChallenge?.open) { finish(); return; }
+      usedChallenge?.open || window.TennisSlicePopLobby?.hasIncomingDuel) { finish(); return; }
   window.addEventListener?.('slice-pop:challenge-unavailable', finish, { once: true });
   content.forEach(node => { node.inert = true; });
   motion?.addEventListener?.('change', onMotion);
