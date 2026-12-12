@@ -3,6 +3,7 @@
   'use strict';
   const { LocalisedError } = root.TennisSlicePopI18n;
   function authError(error) {
+    if (error?.message === 'TSP_NICKNAME_BLOCKED') return new LocalisedError('friendsNicknameBlocked');
     if (error?.message === 'TSP_PROFILE_LOCKED') return new LocalisedError('profileFixed');
     const messages = {
       invalid_credentials: 'invalidCredentials',
@@ -101,12 +102,48 @@
       if (error) throw new LocalisedError(action === 'leaderboard' ? 'rankingLoadError' : 'resultUnconfirmed');
       return data;
     }
+    const challengeErrors = {
+      challenge_source: 'duelNoSource', challenge_limit: 'duelLimit',
+      challenge_unavailable: 'duelUnavailable', challenge_closed: 'duelClosed', challenge_used: 'duelUsed',
+      rate_limited: 'friendsRateLimited',
+    };
+    async function friendsV2(input) {
+      await ready;
+      const { data, error } = await client.rpc(input.operation, input.payload);
+      const labels = {
+        login_required: 'friendsLogin', profile_required: 'friendsProfile',
+        invite_invalid: 'friendsInviteInvalid', invite_self: 'friendsInviteSelf',
+        friends_limit: 'friendsLimit', blocked: 'friendsBlockedError', rate_limited: 'friendsRateLimited',
+        player_unavailable: 'friendsPlayerUnavailable', report_reason: 'friendsReportReason',
+          nickname_blocked: 'friendsNicknameBlocked',
+          ...challengeErrors,
+        invalid_filters: 'rankingLoadError',
+      };
+      if (error || data?.error) {
+        throw new LocalisedError(error?.code === 'PGRST202' ? 'friendsUnavailable' : labels[data?.error] || 'genericError');
+      }
+      return data;
+    }
+    async function validateNickname(nickname) {
+      if (root.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED) {
+        await friendsV2({ operation: 'validate_nickname', payload: { nickname } });
+      }
+    }
     return Object.freeze({
       authAvailable: true,
       rankingAvailable: config.rankingEnabled === true,
       rankedPlayAvailable: config.rankingEnabled === true,
       startMatch: input => ranking('start', input),
-      submitMatch: input => ranking('submit', input),
+      async startDuel(input) {
+        const data = await ranking('start_duel', input);
+        if (data?.error) throw new LocalisedError(challengeErrors[data.error] || 'duelUnavailable');
+        return data;
+      },
+      async submitMatch(input) {
+        const data = await ranking('submit', input);
+        if (data?.error === 'rate_limited') throw new LocalisedError('friendsRateLimited');
+        return data;
+      },
       getLeaderboard: input => ranking('leaderboard', input),
       getDailyChallenge: () => root.TennisSlicePopRanking.practiceChallenge(),
       get state() { return { recovery, returned: Boolean(callback), error: initializationError?.message || '' }; },
@@ -153,6 +190,7 @@
         const existing = player((await request('getUser')).user);
         if (!existing) throw new LocalisedError('nicknameNeedsLogin');
         if (existing.nickname) throw new LocalisedError('fixedNickname');
+        await validateNickname(normalized);
         const data = await request('updateUser', { data: { nickname: normalized } });
         return player(data.user);
       },
@@ -163,9 +201,9 @@
         if ((existing.nationality && nationality !== existing.nationality) ||
             (existing.gender && gender !== existing.gender)) throw new LocalisedError('profileFixed');
         if (existing.nickname && existing.nationality && existing.gender) return existing;
-        const data = await request('updateUser', {
-          data: { nickname: existing.nickname || root.TennisSlicePopRanking.normalizeNickname(nickname), nationality, gender },
-        });
+        const name = existing.nickname || root.TennisSlicePopRanking.normalizeNickname(nickname);
+        if (!existing.nickname) await validateNickname(name);
+        const data = await request('updateUser', { data: { nickname: name, nationality, gender } });
         return player(data.user);
       },
       async matchChallenge(input) {
@@ -186,6 +224,7 @@
         };
         throw new LocalisedError(error.code === 'PGRST202' ? 'friendsUnavailable' : labels[error.message] || 'genericError');
       },
+      friendsV2,
       async signOut() {
         await ready;
         // The official SDK clears this device before trying to revoke its refresh token.

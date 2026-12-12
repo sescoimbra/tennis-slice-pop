@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const i18n = window.TennisSlicePopI18n;
-  const { t, LocalisedError } = i18n;
+  const { t, tn, LocalisedError } = i18n;
   const core = window.TennisSlicePopRanking;
   const client = core.createClient(window.TennisSlicePopRankingAdapter);
   const leaderboardLimit = 20;
@@ -40,6 +40,10 @@
   let accountFromEntry = false;
   let period = 'day';
   let rankingSurface = 'clay';
+  let boardAudience = 'all';
+  let friendScoreScope = 'free';
+  let friendBoardSurface = 'all';
+  let friendsFromBoard = false;
   let activeMatch = null;
   let localOnly = false;
   const pendingResults = new Map();
@@ -65,6 +69,19 @@
   const errorText = error => error instanceof LocalisedError ? error.message : t('genericError');
   const profileComplete = () => Boolean(player?.nickname && profile?.valid(player.nationality, player.gender));
   const friendsStatus = text => { el('friendsStatus').textContent = text; };
+  const friendsEnabled = window.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED;
+  const duels = friendsEnabled && client.rankedPlayAvailable
+    ? window.TennisSlicePopChallenges?.create(client.friendsV2, id => play('free', false, false, undefined, false, id), errorText)
+    : null;
+  const friendsV2 = friendsEnabled ? window.TennisSlicePopFriends.create(client.friendsV2, errorText, duels) : null;
+  const incomingFriendInvite = () => Boolean(friendsV2 ? friendsV2.hasInvite : invite);
+  if (friendsV2) {
+    const details = el('friendsPrivacyDetails');
+    details.dataset.i18n = 'friendsPrivacyV2';
+    details.textContent = t('friendsPrivacyV2');
+    el('friendsRankingPrivacyDetails').classList.toggle('hidden', !client.rankedPlayAvailable);
+    el('friendsDuelPrivacyDetails').classList.toggle('hidden', !duels);
+  }
 
   function showProfileDetails() {
     countryPicker.setValue(player?.nationality || '');
@@ -97,6 +114,16 @@
     }));
   }
   async function loadFriends() {
+    if (friendsV2) {
+      const active = profileComplete() && online();
+      el('friendsAccountBtn').classList.toggle('hidden', active || !online() || !client.authAvailable);
+      el('friendsAccountBtn').textContent = t(player ? 'friendsComplete' : 'login');
+      if (!active) friendsStatus(t(!online() ? 'accountOffline' : player ? 'friendsProfile' : 'friendsLogin'));
+      friendsV2.setPlayer(profileComplete() ? player.id : null);
+      duels?.setPlayer(profileComplete() ? player.id : null);
+      friendsV2.show();
+      return;
+    }
     const request = ++friendsRequest;
     const dialog = el('friendsDialog');
     const canOpen = profileComplete() && online();
@@ -143,10 +170,18 @@
     try { window.sessionStorage.removeItem(inviteKey); } catch (_) {}
   }
   function openIncomingInvite() {
-    if (!invite || inviteOpened || checkingSession || recoveryMode || !el('creatorIntro').hidden) return;
+    if (!incomingFriendInvite() || inviteOpened || checkingSession || recoveryMode || !el('creatorIntro').hidden) return;
     inviteOpened = true;
     window.TennisSlicePopCourt.showLobby();
     showFriends();
+  }
+  function openIncomingDuel() {
+    if (!duels || checkingSession || recoveryMode || window.TennisSlicePopGame.phase === 'playing' ||
+        !el('creatorIntro').hidden || !duels.takeIncoming()) return false;
+    window.TennisSlicePopCourt.showLobby();
+    showFriends();
+    duels.open();
+    return true;
   }
   async function friendAction(control, action) {
     control.disabled = true;
@@ -160,7 +195,7 @@
     el('friendsLinkBox').classList.add('hidden');
   }
   async function refreshSharing(request) {
-    if (!profileComplete() || !online()) return;
+    if (friendsV2 || !profileComplete() || !online()) return;
     const revision = sharingRevision;
     try {
       const result = await client.friends({ action: 'sharing-status' });
@@ -275,6 +310,8 @@
         clearInviteLink();
       }
       player = result;
+      friendsV2?.setPlayer(profileComplete() ? player.id : null);
+      duels?.setPlayer(profileComplete() ? player.id : null);
       if (detailsChanged) showProfileDetails();
     }
     catch (error) {
@@ -293,7 +330,9 @@
     renderPlayer();
     refreshSharing(request);
     submitPending();
-    if (invite && !inviteOpened && !recoveryMode && !state?.error) {
+    duels?.refresh();
+    if (!state?.error && openIncomingDuel()) return;
+    if (incomingFriendInvite() && !inviteOpened && !recoveryMode && !state?.error) {
       openIncomingInvite();
     } else if (accountFromFriends && profileComplete() && !recoveryMode && !authBusy) {
       accountFromFriends = false;
@@ -338,7 +377,7 @@
         ? await client.getDailyChallenge() : await core.practiceChallenge();
       if (request !== dailyRequest) return;
       displayedDay = challenge.day;
-      dailyCaptionKey = 'dailyPractice';
+      dailyCaptionKey = friendsV2 && client.rankedPlayAvailable ? 'dailyFriendsCaption' : 'dailyPractice';
       dailyReady = true;
       renderPlayAvailability();
     } catch (error) {
@@ -353,14 +392,17 @@
     el('rankingEmpty').classList.remove('hidden');
     el('rankingEmptyTitle').textContent = title;
     el('rankingEmptyText').textContent = text;
+    el('friendsBoardInvite').classList.add('hidden');
     el('rankingDialog').setAttribute('aria-busy', String(loading));
   }
-  function appendRankingRow(fragment, row, rank, currentRank, countries) {
+  function appendRankingRow(fragment, row, rank, currentRank, countries, friendsOnly) {
     const tr = document.createElement('tr');
     const isCurrentPlayer = rank === currentRank;
     tr.classList.toggle('ranking-current-player', isCurrentPlayer);
     tr.classList.toggle('ranking-current-player-outside', isCurrentPlayer && rank > leaderboardLimit);
-    [rank, row.nickname, row.score, row.max_rally].forEach((value, index) => {
+    const values = [rank, row.nickname, row.score];
+    if (!friendsOnly) values.push(row.max_rally);
+    values.forEach((value, index) => {
       const td = document.createElement('td');
       td.textContent = String(value ?? '—');
       if (isCurrentPlayer && index === 1) {
@@ -379,7 +421,7 @@
         label.textContent = ` · ${t('rankingYou')}`;
         td.appendChild(label);
       }
-      if (index === 1) {
+      if (index === 1 && !friendsOnly) {
         const nationality = row.nationality ?? (isCurrentPlayer ? player?.nationality : null);
         if (profile.validNationality(nationality)) {
           const icon = document.createElement('span');
@@ -394,6 +436,36 @@
     });
     fragment.appendChild(tr);
   }
+  function renderBoardFilters() {
+    const friendsOnly = boardAudience === 'friends';
+    el('rankingAudience').classList.toggle('hidden', !friendsV2);
+    el('friendsRankingScope').classList.toggle('hidden', !friendsOnly);
+    el('rankingRallyColumn').classList.toggle('hidden', friendsOnly);
+    for (const button of document.querySelectorAll('[data-audience]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.audience === boardAudience));
+    }
+    for (const button of document.querySelectorAll('[data-score-scope]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.scoreScope === friendScoreScope));
+    }
+    const allSurfaces = el('friendsAllSurfaces');
+    allSurfaces.hidden = allSurfaces.disabled = !friendsOnly;
+    const selected = friendsOnly ? friendBoardSurface : rankingSurface;
+    for (const option of el('rankingSurface').options) option.selected = option.value === selected;
+    const footer = el('rankingFooterText');
+    footer.dataset.i18n = friendsOnly ? 'friendsRankingPrivacy' : 'rankingPrivacy';
+    footer.textContent = t(footer.dataset.i18n);
+    return friendsOnly;
+  }
+  function renderBoardDate(day) {
+    el('rankingContext').textContent = formatDay(day, period === 'day'
+      ? { day: 'numeric', month: 'long', year: 'numeric' }
+      : { month: 'long', year: 'numeric' });
+  }
+  function showOwnPosition(rank) {
+    el('friendsRankingPosition').textContent = t('friendsRankingPosition', {
+      n: rank == null ? '—' : new Intl.NumberFormat(i18n.language).format(rank),
+    });
+  }
   async function loadLeaderboard() {
     const request = ++boardRequest;
     if (!profileComplete()) {
@@ -401,10 +473,10 @@
       if (el('rankingDialog').open) showRankings();
       return;
     }
-    const day = core.lisbonDay();
-    el('rankingContext').textContent = formatDay(day, period === 'day'
-      ? { day: 'numeric', month: 'long', year: 'numeric' }
-      : { month: 'long', year: 'numeric' });
+    const friendsOnly = renderBoardFilters();
+    el('friendsRankingPosition').classList.toggle('hidden', !friendsOnly);
+    if (friendsOnly) showOwnPosition(null);
+    renderBoardDate(core.lisbonDay());
     if (!online()) {
       emptyBoard(t('rankingOfflineTitle'), t('rankingOfflineBody'));
       return;
@@ -415,7 +487,9 @@
     }
     emptyBoard(t('rankingLoadingTitle'), t('rankingLoadingBody'), true);
     try {
-      const response = await client.getLeaderboard({
+      const response = friendsOnly ? await client.friendsV2('friends_leaderboard', {
+        period, scope: friendScoreScope, surface: friendBoardSurface === 'all' ? null : friendBoardSurface,
+      }) : await client.getLeaderboard({
         period, mode: 'free', surface: rankingSurface, limit: leaderboardLimit, rules_version: core.RULES_VERSION,
       });
       if (request !== boardRequest) return;
@@ -424,6 +498,17 @@
       const currentPlayer = response.current_player;
       const currentRank = Number.isSafeInteger(currentPlayer?.rank) && currentPlayer.rank > 0 ? currentPlayer.rank : null;
       el('rankingDialog').setAttribute('aria-busy', 'false');
+      if (friendsOnly) {
+        showOwnPosition(currentRank);
+        if (response.day) renderBoardDate(response.day);
+        if (!rows.length) {
+          const needed = response.invites_needed;
+          emptyBoard(t('friendsRankingEmptyTitle'), needed > 0
+            ? tn('friendsRankingInvite', needed) : t('friendsRankingEmptyBody'));
+          el('friendsBoardInvite').classList.remove('hidden');
+          return;
+        }
+      }
       if (!rows.length) {
         emptyBoard(t('rankingEmptyTitle'), t('rankingEmptyBody'));
         return;
@@ -431,9 +516,9 @@
       const fragment = document.createDocumentFragment();
       const countries = new Intl.DisplayNames(i18n.language, { type: 'region' });
       rows.slice(0, leaderboardLimit).forEach((row, index) => {
-        appendRankingRow(fragment, row, index + 1, currentRank, countries);
+        appendRankingRow(fragment, row, index + 1, currentRank, countries, friendsOnly);
       });
-      if (currentRank > leaderboardLimit) appendRankingRow(fragment, currentPlayer, currentRank, currentRank, countries);
+      if (currentRank > leaderboardLimit) appendRankingRow(fragment, currentPlayer, currentRank, currentRank, countries, friendsOnly);
       el('rankingRows').replaceChildren(fragment);
       el('rankingEmpty').classList.add('hidden');
     } catch (error) {
@@ -458,7 +543,6 @@
       rankingSurface = window.TennisSlicePopCourt.surface;
       selectRankingPeriod('day');
     }
-    for (const option of el('rankingSurface').options) option.selected = option.value === rankingSurface;
     openDialog('rankingDialog');
     loadLeaderboard();
   }
@@ -520,9 +604,10 @@
     }
   }
 
-  async function play(mode = 'free', ranked = false, friend = false, surface, mission = false) {
+  async function play(mode = 'free', ranked = false, friend = false, surface, mission = false, duelId = null) {
     if (starting || window.TennisSlicePopGame.phase === 'playing' || (friend && !window.TennisSlicePopGame.challenge)) return;
-    if ((mode === 'daily' || friend || mission) && (checkingSession || !requirePlayProfile())) return;
+    if ((mode === 'daily' || friend || mission || duelId) && (checkingSession || !requirePlayProfile())) return;
+    if (duelId && (!duels || !online())) return;
     if (mode === 'daily' && !online()) { showAccount(t('modeNeedsConnection')); return; }
     if (player && !profileComplete() && (online() || mode === 'daily' || friend)) { showAccount(); return; }
     // Unlock audio inside the player's gesture, before seed/session requests.
@@ -545,21 +630,39 @@
       if (seed === null) return;
       let session = null;
       let day;
-      if (ranked && client.rankedPlayAvailable && profileComplete() && online()) {
+      let verifiedTarget;
+      if (duelId) {
+        const owner = player.id;
+        const reservation = await client.startDuel(duelId, owner);
+        if (owner !== player?.id || typeof reservation?.session_id !== 'string' ||
+            reservation.rules_version !== globalThis.TennisSlicePopRankedReplay.VERSION ||
+            !Number.isInteger(reservation.seed) || reservation.seed < 0 || reservation.seed > 0xFFFFFFFF ||
+            !['clay', 'grass', 'hard'].includes(reservation.surface) ||
+            !Number.isSafeInteger(reservation.target_points) || reservation.target_points < 0) {
+          throw new LocalisedError('duelUnavailable');
+        }
+        session = { id: reservation.session_id, owner, duel: true };
+        seed = reservation.seed;
+        surface = reservation.surface;
+        verifiedTarget = reservation.target_points;
+      } else if (ranked && client.rankedPlayAvailable && profileComplete() && online()) {
         const owner = player.id;
         const court = surface ?? window.TennisSlicePopCourt.surface;
         try {
-          const reservation = await client.startMatch(court, owner);
+          const reservation = await client.startMatch(court, owner, mode);
           if (owner === player?.id && typeof reservation?.session_id === 'string' &&
               reservation.rules_version === globalThis.TennisSlicePopRankedReplay.VERSION &&
-              Number.isInteger(reservation.seed) && reservation.seed >= 0 && reservation.seed <= 0xFFFFFFFF) {
+              Number.isInteger(reservation.seed) && reservation.seed >= 0 && reservation.seed <= 0xFFFFFFFF &&
+              (mode !== 'daily' || /^\d{4}-\d{2}-\d{2}$/.test(reservation.day))) {
             session = { id: reservation.session_id, owner };
             seed = reservation.seed;
+            day = reservation.day;
           }
         } catch (_) {
-          // A failed reservation still allows ordinary local Free Play.
+          // A failed reservation still allows practice.
         }
-      } else if (mode === 'daily') {
+      }
+      if (!session && mode === 'daily') {
         // Fetch again at play time so a lobby left open across midnight stays current.
         const challenge = client.available && online()
           ? await client.getDailyChallenge() : await core.practiceChallenge();
@@ -578,9 +681,14 @@
       if (session) options.ranked = true;
       if (day) options.day = day;
       if (friend) options.challenge = true;
+      if (duelId) {
+        options.challenge = true;
+        options.challengeScore = verifiedTarget;
+      }
       if (surface) window.TennisSlicePopCourt.select(surface);
-      window.TennisSlicePopGame.start(options);
+      return window.TennisSlicePopGame.start(options) !== false;
     } catch (error) {
+      if (duelId) throw error;
       showAccount(errorText(error));
     } finally {
       starting = false;
@@ -596,8 +704,9 @@
         if (!key?.startsWith(prefix) || pendingResults.has(key)) continue;
         const sessionId = key.slice(prefix.length);
         try {
-          const inputs = JSON.parse(localStorage.getItem(key));
-          if (sessionId && Array.isArray(inputs)) pendingResults.set(key, { owner, sessionId, inputs, saved: true });
+          const stored = JSON.parse(localStorage.getItem(key));
+          const inputs = Array.isArray(stored) ? stored : stored?.inputs;
+          if (sessionId && Array.isArray(inputs)) pendingResults.set(key, { owner, sessionId, inputs, saved: true, duel: stored?.duel === true });
         } catch (_) { /* A damaged entry must not block other replays. */ }
       }
     } catch (_) { /* Current tab can send without persistent storage. */ }
@@ -623,7 +732,12 @@
         if (receipt?.accepted !== true && receipt?.rejected !== true) throw new LocalisedError('resultUnconfirmed');
         pendingResults.delete(key);
         try { localStorage.removeItem(key); } catch (_) {}
-        if (player?.id === owner) el('submissionStatus').textContent = t(receipt.accepted ? 'resultAccepted' : 'rankedResultRejected');
+        if (player?.id === owner) {
+          const message = pending.duel ? (receipt.accepted ? 'duelResultAccepted' : 'duelResultRejected')
+            : (receipt.accepted ? 'resultAccepted' : 'rankedResultRejected');
+          el('submissionStatus').textContent = t(message);
+          if (pending.duel) duels?.refresh();
+        }
       }
     } catch (error) {
       if (player?.id === owner) {
@@ -642,15 +756,15 @@
     scorePlayerId = null;
     el('retrySubmitBtn').classList.add('hidden');
     if (activeMatch && Array.isArray(event.detail.rankedInputs)) {
-      const { id: sessionId, owner } = activeMatch;
+      const { id: sessionId, owner, duel } = activeMatch;
       const inputs = event.detail.rankedInputs;
       const key = pendingPrefix + owner + ':' + sessionId;
       let saved = false;
       try {
-        localStorage.setItem(key, JSON.stringify(inputs));
+        localStorage.setItem(key, JSON.stringify(duel ? { inputs, duel } : inputs));
         saved = true;
       } catch (_) {}
-      pendingResults.set(key, { owner, sessionId, inputs, saved });
+      pendingResults.set(key, { owner, sessionId, inputs, saved, duel });
       activeMatch = null;
       submitPending();
     } else {
@@ -667,8 +781,27 @@
     replay: () => play(lastPlay.mode, lastPlay.ranked),
   });
   el('rankingBtn').addEventListener('click', () => { if (profileComplete()) showRankings(true); });
-  el('friendsBtn').addEventListener('click', showFriends);
-  el('friendsBackBtn').addEventListener('click', () => el('friendsDialog').close());
+  el('friendsBtn').addEventListener('click', () => {
+    friendsFromBoard = false;
+    showFriends();
+  });
+  function closeFriends() {
+    el('friendsDialog').close();
+    if (friendsFromBoard) {
+      friendsFromBoard = false;
+      showRankings();
+    }
+  }
+  el('friendsBackBtn').addEventListener('click', closeFriends);
+  el('friendsDialog').addEventListener('cancel', event => {
+    if (!friendsFromBoard) return;
+    event.preventDefault();
+    closeFriends();
+  });
+  el('friendsBoardInvite').addEventListener('click', () => {
+    friendsFromBoard = true;
+    showFriends();
+  });
   el('friendsAccountBtn').addEventListener('click', () => {
     accountFromFriends = true;
     if (!player) setAuthMode('login');
@@ -695,7 +828,7 @@
     await client.friends({ action: 'revoke' });
     clearInviteLink();
   }));
-  el('friendsAcceptBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
+  if (!friendsV2) el('friendsAcceptBtn').addEventListener('click', event => friendAction(event.currentTarget, async () => {
     try {
       await client.friends({ action: 'accept', token: invite });
     } catch (error) {
@@ -708,7 +841,7 @@
     clearInvite();
     await loadFriends();
   }));
-  el('friendsIgnoreBtn').addEventListener('click', () => {
+  if (!friendsV2) el('friendsIgnoreBtn').addEventListener('click', () => {
     clearInvite();
     inviterName = '';
     renderFriends();
@@ -724,7 +857,7 @@
       } finally { control.checked = sharedScoreEnabled; }
     });
   });
-  window.addEventListener('slice-pop:intro-finished', openIncomingInvite);
+  window.addEventListener('slice-pop:intro-finished', () => { if (!openIncomingDuel()) openIncomingInvite(); });
   el('accountBtn').addEventListener('click', () => showAccount());
   el('courtEntryLoginBtn').addEventListener('click', () => {
     if (checkingSession) return;
@@ -737,7 +870,7 @@
   el('courtEntryDialog').addEventListener('cancel', event => { event.preventDefault(); closeCourtEntry(); });
   el('accountBackBtn').addEventListener('click', backFromAccount);
   el('dailyPlayBtn').addEventListener('click', () => {
-    if (!checkingSession && (dailyReady || !profileComplete())) play('daily');
+    if (!checkingSession && (dailyReady || !profileComplete())) play('daily', Boolean(friendsV2));
   });
   el('lobbyMissionBtn').addEventListener('click', () => {
     if (checkingSession || starting) return;
@@ -749,13 +882,24 @@
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
   el('rankingSurface').addEventListener('change', () => {
-    rankingSurface = el('rankingSurface').value;
+    if (boardAudience === 'friends') friendBoardSurface = el('rankingSurface').value;
+    else rankingSurface = el('rankingSurface').value;
     loadLeaderboard();
   });
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
     selectRankingPeriod(button.dataset.period);
     loadLeaderboard();
   }));
+  if (friendsV2) {
+    document.querySelectorAll('[data-audience]').forEach(button => button.addEventListener('click', () => {
+      boardAudience = button.dataset.audience;
+      loadLeaderboard();
+    }));
+    document.querySelectorAll('[data-score-scope]').forEach(button => button.addEventListener('click', () => {
+      friendScoreScope = button.dataset.scoreScope;
+      loadLeaderboard();
+    }));
+  }
   document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
   el('resultRankingBtn').addEventListener('click', () => {
     if (canViewResultLeaderboard()) showRankings(true);
@@ -864,6 +1008,8 @@
       await client.signOut();
       ++playerRequest;
       player = null;
+      friendsV2?.setPlayer(null);
+      duels?.setPlayer(null);
       sharedScoreEnabled = false;
       clearInviteLink();
       recoveryMode = false;
@@ -902,6 +1048,10 @@
         // The server confirmation token predates the localised form.
         const owner = player.id;
         await client.deleteAccount('APAGAR');
+        friendsV2?.forgetInvite();
+        friendsV2?.setPlayer(null);
+        duels?.forget();
+        duels?.setPlayer(null);
         if (owner) {
           recoverPending(owner);
           for (const [key, pending] of pendingResults) {
@@ -953,6 +1103,7 @@
     if (document.hidden) return;
     if (core.lisbonDay() !== displayedDay) refreshDaily();
     submitPending();
+    duels?.refresh();
   });
   countryPicker.localise(i18n.language);
   if (client.rankedPlayAvailable) {

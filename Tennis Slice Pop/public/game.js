@@ -728,6 +728,7 @@ let rankedRound = null;
 let missionEligible = true;
 let streakEligible = true;
 let challengeReplay = false;
+let legacyChallenge = null;
 
 function syncRankedCourt() {
   const { engine, elapsed } = rankedRound;
@@ -878,6 +879,7 @@ function startRound(options = {}) {
   State.day = State.mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(options.day) &&
     Number.isFinite(Date.parse(options.day)) ? options.day : lisbonDay();
   State.surface = window.TennisSlicePopCourt?.surface || 'clay';
+  if (Number.isSafeInteger(options.challengeScore) && options.challengeScore >= 0) State.challengeScore = options.challengeScore;
   State.challengeActive = options.challenge === true && State.mode === 'free' && State.challengeScore !== null;
   missionEligible = options.missionEligible !== false;
   streakEligible = options.streakEligible !== false;
@@ -1094,6 +1096,16 @@ async function readChallenge() {
   }
   const token = params.get('challenge');
   if (token === null) return;
+  if (window.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED && window.TennisSlicePopRankingAdapter?.rankedPlayAvailable &&
+      window.TennisSlicePopChallenges?.isId(token)) return;
+  if (window.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED && /^\d+$/.test(token) &&
+      Number.isSafeInteger(Number(token)) && seed !== null && /^\d+$/.test(seed) && Number(seed) <= 0xFFFFFFFF) {
+    legacyChallenge = { score: Number(token), seed: Number(seed) };
+    $('challengeScore').textContent = String(legacyChallenge.score);
+    $('challengeUnverified').classList.remove('hidden');
+    challengeBanner.classList.remove('hidden');
+    return;
+  }
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(token)) {
     returnFromUsedChallenge();
     return;
@@ -1110,8 +1122,16 @@ async function readChallenge() {
 }
 
 async function claimChallenge() {
-  if (!State.challengeToken) return null;
+  if (!legacyChallenge && !State.challengeToken) return null;
   if (navigator.onLine === false) { showMatchInviteStatus('modeNeedsConnection'); return null; }
+  if (legacyChallenge) {
+    const { score, seed } = legacyChallenge;
+    legacyChallenge = null;
+    State.challengeScore = score;
+    challengeReplay = false;
+    challengeBanner.classList.add('hidden');
+    return seed;
+  }
   try {
     const invite = await window.TennisSlicePopRankingAdapter.matchChallenge({
       action: 'claim', token_id: State.challengeToken,
@@ -1249,7 +1269,7 @@ window.TennisSlicePopGame = Object.freeze({
   createSeed,
   claimChallenge,
   get challenge() {
-    return State.challengeToken !== null;
+    return legacyChallenge !== null || State.challengeToken !== null;
   },
   get phase() { return State.phase; },
   get seed() { return State.seed; },
