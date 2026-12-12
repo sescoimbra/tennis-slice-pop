@@ -23,6 +23,16 @@
     memory.set(key, String(value));
     try { root.localStorage.setItem(prefix + key, String(value)); } catch (_) {}
   }
+  function recordKey(owner, key) {
+    return 'record:' + owner + ':' + key;
+  }
+  function readRecord(owner, key) {
+    if (!owner) return null;
+    const stored = read(recordKey(owner, key));
+    const score = Number(stored);
+    return stored != null && stored !== '' && Number.isSafeInteger(score) && score >= 0 ? score : null;
+  }
+  const personalBest = owner => readRecord(owner, 'personal-best');
   function calendarDay(day, offset = 0) {
     return new Date(Date.parse(day) + offset * dayMs).toISOString().slice(0, 10);
   }
@@ -30,7 +40,7 @@
     const index = Math.floor(Date.parse(day) / dayMs);
     return missions[((index % missions.length) + missions.length) % missions.length];
   }
-  function status(day = lisbonDay()) {
+  function status(day = lisbonDay(), owner = null) {
     const mission = missionFor(day);
     let cursor = read('played:' + day) ? day : calendarDay(day, -1);
     let streak = 0;
@@ -38,11 +48,11 @@
       streak++;
       cursor = calendarDay(cursor, -1);
     }
-    const monthlyScore = read('monthly-best:' + day.slice(0, 7));
     return {
       day, mission: mission.key, mode: mission.mode || 'free', surface: mission.surface,
       completed: Boolean(read('mission:' + day)), streak,
-      monthlyBest: monthlyScore == null ? null : Number(monthlyScore),
+      personalBest: personalBest(owner),
+      monthlyBest: readRecord(owner, 'monthly-best:' + day.slice(0, 7)),
     };
   }
 
@@ -73,9 +83,9 @@
     return null;
   }
 
-  function complete(run, levels) {
+  function complete(run, levels, owner = null) {
     if (run.abandoned) return null;
-    const previousBestRally = Number(read('best-rally')) || 0;
+    const previousBestRally = readRecord(owner, 'best-rally') ?? 0;
     let feedback = resultFeedback({ ...run, previousBestRally }, levels);
     if (!feedback) {
       const last = tips.indexOf(read('last-tip'));
@@ -87,12 +97,16 @@
     const missionJustCompleted = run.missionEligible !== false && !read('mission:' + run.day) && mission.achieved(run);
     if (missionJustCompleted) write('mission:' + run.day, true);
     if (run.streakEligible !== false) write('played:' + run.day, true);
-    const monthlyKey = 'monthly-best:' + run.day.slice(0, 7);
-    const previousMonthly = read(monthlyKey);
-    if (previousMonthly == null || run.score > Number(previousMonthly)) write(monthlyKey, run.score);
-    if (run.max_rally > previousBestRally) write('best-rally', run.max_rally);
-    return { feedback, missionJustCompleted, ...status(run.day) };
+    if (owner) {
+      const previousBest = personalBest(owner);
+      if (previousBest === null || run.score > previousBest) write(recordKey(owner, 'personal-best'), run.score);
+      const monthlyKey = 'monthly-best:' + run.day.slice(0, 7);
+      const previousMonthly = readRecord(owner, monthlyKey);
+      if (previousMonthly === null || run.score > previousMonthly) write(recordKey(owner, monthlyKey), run.score);
+      if (run.max_rally > previousBestRally) write(recordKey(owner, 'best-rally'), run.max_rally);
+    }
+    return { feedback, missionJustCompleted, ...status(run.day, owner) };
   }
 
-  root.TennisSlicePopProgress = Object.freeze({ complete, resultFeedback, status });
+  root.TennisSlicePopProgress = Object.freeze({ complete, personalBest, resultFeedback, status });
 })(globalThis);

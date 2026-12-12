@@ -247,7 +247,7 @@
     el('rankingBtn').classList.toggle('hidden', !profileComplete());
     el('rankingBtn').disabled = checkingSession || !profileComplete();
     el('lobbyBests').classList.toggle('hidden', !player);
-    window.TennisSlicePopGame.refreshProgress?.();
+    window.TennisSlicePopGame.setRecordOwner?.(player?.id ?? null);
     el('friendsBtn').disabled = checkingSession;
     el('courtEntryLoginBtn').disabled = checkingSession;
     el('accountMenuLabel').textContent = menuLabel;

@@ -67,25 +67,6 @@ function createPrng(seed) {
 let gameRandom;
 let fxRandom;
 
-// ---------- Recorde local ----------
-const BEST_SCORE_KEY = 'slice-pop-best';
-
-function readBestScore(fallback = 0) {
-  try {
-    const stored = localStorage.getItem(BEST_SCORE_KEY);
-    const score = Number(stored);
-    return stored !== null && Number.isSafeInteger(score) && score >= 0 ? score : fallback;
-  } catch (e) {
-    return fallback;
-  }
-}
-
-function saveBestScore(score) {
-  try {
-    localStorage.setItem(BEST_SCORE_KEY, String(score));
-  } catch (e) { /* Mantem o recorde da sessao se o armazenamento estiver indisponivel. */ }
-}
-
 function readFeedbackPreference(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -110,13 +91,13 @@ const State = {
   soundOn: readFeedbackPreference('slice-pop-sound', true),
   musicOn: readFeedbackPreference('slice-pop-music', true),
   hapticsOn: readFeedbackPreference('slice-pop-haptics', false),
-  best: readBestScore(),
-  hasCompletedRound: false,
   challengeScore: null,
   challengeToken: null,
   challengeActive: false,
   seed: createSeed(),
 };
+let recordOwner = null;
+let roundRecordOwner = null;
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -869,6 +850,7 @@ function abandonRound() {
 function startRound(options = {}) {
   if (State.phase === 'playing') return false;
   if (options.mode === 'daily' && !window.TennisSlicePopLobby?.canPlayDaily) return false;
+  roundRecordOwner = recordOwner;
   if (options.seed !== undefined) {
     if (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > 0xFFFFFFFF) {
       throw new LocalisedError('invalidSeed');
@@ -933,8 +915,8 @@ function endRound() {
   const hadOpenDialog = matchDialog.open;
   const duration = Math.max(0, Math.round(Math.min(roundNow(), roundDeadline) - roundStartedAt));
   stopRound('end');
-  const savedBest = readBestScore(null);
-  const previousBest = State.hasCompletedRound || savedBest !== null ? Math.max(State.best, savedBest ?? 0) : null;
+  const owner = roundRecordOwner === recordOwner ? recordOwner : null;
+  const previousBest = progress.personalBest(owner);
   const run = Object.freeze({
     mode: State.mode, seed: State.seed, score: State.score, hits: State.hits,
     max_rally: State.maxCombo, gold_hits: State.goldHits, bomb_hits: State.bombHits, duration_ms: duration,
@@ -945,17 +927,14 @@ function endRound() {
     ...(streakEligible ? {} : { streakEligible: false }),
     ...(rankedRound ? { rankedInputs: rankedRound.inputs } : {}),
   });
-  const result = progress.complete(run, RANKS);
-  State.hasCompletedRound = true;
-  State.best = Math.max(previousBest ?? 0, State.score);
-  saveBestScore(State.best);
+  const result = progress.complete(run, RANKS, owner);
   Sfx.end();
 
   finalScore.textContent = State.score;
   maxComboStat.textContent = State.maxCombo;
   hitsStat.textContent = State.hits;
-  bestStat.textContent = State.best;
-  bestVal.textContent = State.best;
+  bestStat.textContent = result.personalBest ?? '–';
+  refreshProgress();
   rankLabel.textContent = t('level', { name: run.level });
   const outcome = run.friendTarget === null ? 'gameOver'
     : run.score > run.friendTarget ? 'challengeWon'
@@ -971,9 +950,10 @@ function endRound() {
 }
 
 function refreshProgress() {
-  const { mission, completed, streak, monthlyBest } = progress.status();
+  const { mission, completed, streak, monthlyBest, personalBest } = progress.status(undefined, recordOwner);
   const canPlayDaily = window.TennisSlicePopLobby?.canPlayDaily;
   $('monthlyBestVal').textContent = monthlyBest ?? '–';
+  bestVal.textContent = personalBest ?? '–';
   $('lobbyMissionTitle').textContent = t(canPlayDaily && completed ? 'missionDone' : 'missionToday');
   $('lobbyMission').textContent = t(mission);
   $('lobbyMissionAction').textContent = t(canPlayDaily
@@ -1246,7 +1226,6 @@ function init() {
   resizeFx();
   requestAnimationFrame(fxLoop);
   readChallenge();
-  bestVal.textContent = State.best;
   refreshProgress();
   updateHUD();
 }
@@ -1262,6 +1241,14 @@ window.TennisSlicePopGame = Object.freeze({
   get hapticsSupported() { return Feedback.vibrationSupported; },
   prepareAudio,
   refreshProgress,
+  setRecordOwner(owner) {
+    if (recordOwner !== owner) {
+      bestStat.textContent = '–';
+      if (State.phase === 'playing') roundRecordOwner = null;
+    }
+    recordOwner = owner;
+    refreshProgress();
+  },
   syncMusic() { Music.sync(); },
   enterCourt() {
     prepareAudio(); Music.sync();

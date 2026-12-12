@@ -243,7 +243,8 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .end-actions { display: grid; gap: 8px; }
 .end-actions > button { width: 100%; margin: 0; }
 .end-actions > .btn-play { min-height: 52px; text-align: left; }
-.end-actions > #courtLobbyBtn { justify-self: center; width: auto; min-height: 36px; }
+.end-actions > :is(#courtLobbyBtn, #resultRankingBtn) { justify-self: center; width: auto; min-height: 36px; }
+.end-actions > #resultRankingBtn { min-height: 44px; }
 .result-feedback { margin: 10px 24px; font: 600 16px/1.35 var(--font-cond); }
 .lobby-progress, .result-progress { color: var(--muted); font: 500 13px/1.35 var(--font-cond); }
 .result-card :is(.end-kicker, .result-feedback, .result-progress p) {
