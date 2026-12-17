@@ -53,7 +53,7 @@
   let dailyReady = false;
   let dailyCaptionKey = 'preparingDaily';
   let starting = false;
-  let submitting = false;
+  let submissionRequest;
   let boardRequest = 0;
   let dailyRequest = 0;
   let displayedDay = '';
@@ -724,8 +724,12 @@
     } catch (_) { /* Current tab can send without persistent storage. */ }
   }
 
-  async function submitPending() {
-    if (!client.rankedPlayAvailable || !player?.id || submitting) return;
+  function submitPending() {
+    return submissionRequest ??= sendPendingResults().finally(() => { submissionRequest = null; });
+  }
+
+  async function sendPendingResults() {
+    if (!client.rankedPlayAvailable || !player?.id) return;
     const owner = player.id;
     recoverPending(owner);
     const entries = [...pendingResults].filter(([, pending]) => pending.owner === owner);
@@ -734,15 +738,16 @@
       el('submissionStatus').textContent = t(entries.every(([, pending]) => pending.saved) ? 'resultQueued' : 'resultOnlyInTab');
       return;
     }
-    submitting = true;
     el('retrySubmitBtn').classList.add('hidden');
     el('submissionStatus').textContent = t('sendingResult');
     try {
-      for (const [key, pending] of entries) {
+      for (const [key, pending] of pendingResults) {
         if (player?.id !== owner || !online()) return;
+        if (pending.owner !== owner) continue;
         const receipt = await client.submitMatch(pending.sessionId, pending.inputs, owner);
         if (receipt?.accepted !== true && receipt?.rejected !== true) throw new LocalisedError('resultUnconfirmed');
         if (receipt.accepted && typeof receipt.match_id === 'string') pending.matchId = receipt.match_id;
+        pending.rejected = receipt.rejected === true;
         pendingResults.delete(key);
         try { localStorage.removeItem(key); } catch (_) {}
         if (player?.id === owner) {
@@ -758,7 +763,7 @@
           : t(entries.every(([, pending]) => pending.saved) ? 'resultQueued' : 'resultOnlyInTab');
         el('retrySubmitBtn').classList.remove('hidden');
       }
-    } finally { submitting = false; }
+    }
   }
 
   window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; scorePlayerId = null; });
@@ -793,8 +798,13 @@
     enterCourt,
     get hasIncomingDuel() { return Boolean(duels?.hasIncoming()); },
     createResultChallenge: duels ? async () => {
-      if (!shareableResult?.matchId || shareableResult.owner !== player?.id) throw new LocalisedError('duelShareVerified');
-      const { id } = await client.friendsV2('create_challenge', { run_id: shareableResult.matchId });
+      const result = shareableResult;
+      if (!result || result.owner !== player?.id) throw new LocalisedError('duelNoSource');
+      if (!result.matchId) await submitPending();
+      if (result !== shareableResult || result.owner !== player?.id) throw new LocalisedError('duelNoSource');
+      if (result.rejected) throw new LocalisedError('rankedResultRejected');
+      if (!result.matchId) throw new LocalisedError('duelShareVerified');
+      const { id } = await client.friendsV2('create_challenge', { run_id: result.matchId });
       return id;
     } : undefined,
     get canPlayDaily() { return profileComplete(); },

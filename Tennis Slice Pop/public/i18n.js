@@ -289,6 +289,7 @@
     streakLocal: ["Your streak is stored on this device for now.", "Por agora, a tua sequência está guardada neste dispositivo.", "Por ahora, tu racha se guarda en este dispositivo.", "Pour l’instant, ta série est enregistrée sur cet appareil."],
     linkCopied: ["Challenge link copied.", "Link do desafio copiado.", "Enlace del reto copiado.", "Lien du défi copié."],
     copyFailed: ["COPY FAILED · TRY AGAIN", "FALHOU · TENTA NOVAMENTE", "ERROR AL COPIAR · REINTENTA", "ÉCHEC DE LA COPIE · RÉESSAIE"],
+    copyChallengeRetry: ["The link is ready. Tap Copy link to try again.", "O link está pronto. Toca em Copiar link para tentar novamente.", "El enlace está listo. Toca Copiar enlace para volver a intentarlo.", "Le lien est prêt. Appuie sur Copier le lien pour réessayer."],
     copied: ["✓ LINK COPIED", "✓ LINK COPIADO", "✓ ENLACE COPIADO", "✓ LIEN COPIÉ"],
     genericError: ["Couldn’t complete the request. Try again.", "Não foi possível concluir o pedido. Tenta novamente.", "No se ha podido completar la solicitud. Inténtalo de nuevo.", "Impossible de terminer la demande. Réessaie."],
     namedAccount: ["{name}’s account", "Conta de {name}", "Cuenta de {name}", "Compte de {name}"],

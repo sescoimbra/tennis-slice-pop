@@ -128,6 +128,7 @@ const shareStatus = $('shareStatus');
 let shareAttempt = 0;
 let shareTimer;
 let shareLink;
+let readyShareUrl;
 const matchActionBtn = $('matchActionBtn');
 const matchDialog = $('matchDialog');
 
@@ -892,6 +893,7 @@ function startRound(options = {}) {
   timerBox.classList.remove('warn');
   shareAttempt++;
   shareLink = null;
+  readyShareUrl = null;
   resetShareButton();
   holes.forEach(h => {
     retire(h, false);
@@ -992,6 +994,11 @@ async function shareChallenge() {
   if (State.phase !== 'end') return;
   const attempt = ++shareAttempt;
   resetShareButton();
+  if (readyShareUrl) {
+    // A cached link can be copied immediately within the new tap.
+    finishShareCopy(attempt, await copyShareUrl(readyShareUrl));
+    return;
+  }
   const pending = shareLink ??= buildShareUrl();
   let written;
   if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
@@ -1007,27 +1014,38 @@ async function shareChallenge() {
   catch (error) {
     if (shareLink === pending) shareLink = null;
     if (attempt === shareAttempt) {
-      setShareLabel('copyFailed');
-      shareStatus.textContent = t(error.key || 'matchInviteUnavailable');
-      shareTimer = setTimeout(resetShareButton, 2400);
+      setShareStatus(error.key || 'matchInviteUnavailable');
     }
     return;
   }
   if (attempt !== shareAttempt) return;
-  let copied = written ? await written : false;
+  readyShareUrl = url;
+  const copied = written ? await written : false;
   if (attempt !== shareAttempt) return;
-  if (!copied && navigator.clipboard?.writeText) {
+  finishShareCopy(attempt, copied || await copyShareUrl(url));
+}
+
+async function copyShareUrl(url) {
+  if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(url);
-      copied = true;
+      return true;
     } catch (_) { /* The browser may still support direct copy from a selection. */ }
   }
+  return copyFromSelection(url);
+}
 
+function finishShareCopy(attempt, copied) {
   if (attempt !== shareAttempt) return;
-  if (!copied) copied = copyFromSelection(url);
-  setShareLabel(copied ? 'copied' : 'copyFailed');
-  shareStatus.textContent = t(copied ? 'linkCopied' : 'copyFailed');
-  shareTimer = setTimeout(resetShareButton, 2400);
+  setShareLabel(copied ? 'copied' : 'friendsCopy');
+  setShareStatus(copied ? 'linkCopied' : 'copyChallengeRetry', copied);
+  if (copied) shareTimer = setTimeout(resetShareButton, 2400);
+}
+
+function setShareStatus(key, screenReaderOnly = false) {
+  shareStatus.textContent = t(key);
+  shareStatus.classList.toggle('sr-only', screenReaderOnly);
+  shareStatus.classList.remove('hidden');
 }
 
 function copyFromSelection(url) {
@@ -1059,6 +1077,7 @@ function resetShareButton() {
   clearTimeout(shareTimer);
   setShareLabel('challengeFriend');
   shareStatus.textContent = '';
+  shareStatus.classList.add('hidden');
 }
 
 function showMatchInviteStatus(key) {
