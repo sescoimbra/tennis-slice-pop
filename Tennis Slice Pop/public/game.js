@@ -894,6 +894,7 @@ function startRound(options = {}) {
   shareAttempt++;
   shareLink = null;
   readyShareUrl = null;
+  shareBtn.disabled = false;
   resetShareButton();
   holes.forEach(h => {
     retire(h, false);
@@ -975,14 +976,15 @@ function rankForScore(s) {
 }
 
 // ---------- Partilha / desafio ----------
-async function buildShareUrl() {
+async function buildShareUrl(onProgress) {
   if (navigator.onLine === false) throw new LocalisedError('modeNeedsConnection');
   const url = new URL(location.pathname, location.href);
   if (window.TennisSlicePopLobby?.createResultChallenge) {
-    const id = await window.TennisSlicePopLobby.createResultChallenge();
+    const id = await window.TennisSlicePopLobby.createResultChallenge(onProgress);
     url.searchParams.set('challenge', id);
     return url.toString();
   }
+  onProgress('duelCreatingLink');
   const invite = await window.TennisSlicePopRankingAdapter?.matchChallenge?.({
     action: rankedRound ? 'create_replay' : 'create', points: State.score, ball_seed: State.seed,
   });
@@ -991,15 +993,23 @@ async function buildShareUrl() {
   return url.toString();
 }
 async function shareChallenge() {
-  if (State.phase !== 'end') return;
+  if (State.phase !== 'end' || shareBtn.disabled) return;
+  shareBtn.disabled = true;
   const attempt = ++shareAttempt;
+  try { await copyChallenge(attempt); }
+  finally { if (attempt === shareAttempt) shareBtn.disabled = false; }
+}
+
+async function copyChallenge(attempt) {
   resetShareButton();
   if (readyShareUrl) {
     // A cached link can be copied immediately within the new tap.
     finishShareCopy(attempt, await copyShareUrl(readyShareUrl));
     return;
   }
-  const pending = shareLink ??= buildShareUrl();
+  const pending = shareLink ??= buildShareUrl(key => {
+    if (attempt === shareAttempt) setShareStatus(key);
+  });
   let written;
   if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
     // Keep the clipboard write inside the tap, even if the server responds later.
@@ -1015,6 +1025,7 @@ async function shareChallenge() {
     if (shareLink === pending) shareLink = null;
     if (attempt === shareAttempt) {
       setShareStatus(error.key || 'matchInviteUnavailable');
+      $('shareVerifiedPlay').classList.toggle('hidden', error.key !== 'duelNoSource');
     }
     return;
   }
@@ -1075,9 +1086,10 @@ function setShareLabel(key) {
 }
 function resetShareButton() {
   clearTimeout(shareTimer);
-  setShareLabel('challengeFriend');
+  setShareLabel('duelCopyResult');
   shareStatus.textContent = '';
   shareStatus.classList.add('hidden');
+  $('shareVerifiedPlay').classList.add('hidden');
 }
 
 function showMatchInviteStatus(key) {
@@ -1203,6 +1215,7 @@ function bindEvents() {
     else startRound({ seed: createSeed() });
   });
   shareBtn.addEventListener('click', shareChallenge);
+  $('shareVerifiedPlay').addEventListener('click', () => window.TennisSlicePopLobby?.playVerified());
   matchActionBtn.addEventListener('click', useMatchAction);
   $('matchResumeBtn').addEventListener('click', dismissMatchDialog);
   $('matchAbandonBtn').addEventListener('click', abandonRound);

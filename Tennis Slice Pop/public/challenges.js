@@ -16,6 +16,7 @@
     let composeRevision = 0;
     let inboxRequest;
     let incomingRequest;
+    let hasPending = false;
 
     function remember(value) {
       pending = value;
@@ -105,7 +106,7 @@
 
       if (received) {
         if (entry.state === 'pending') {
-          const playButton = button('duelPlay', async () => {
+          const playButton = button(incomingLink ? 'duelPlayNow' : 'duelPlay', async () => {
             if (await play(entry.id)) {
               if (incoming() === entry.id) remember(null);
               refresh();
@@ -113,6 +114,10 @@
           });
           if (incomingLink) playButton.className = 'btn-copy friends-touch';
           item.append(playButton);
+          if (incomingLink) item.append(button('duelPlayLater', () => {
+            remember(null);
+            root.dispatchEvent(new Event('slice-pop:duel-play-later'));
+          }));
         } else {
           const result = document.createElement('p');
           result.textContent = entry.state === 'completed'
@@ -137,7 +142,7 @@
           label.textContent = t(stateLabel[entry.state]);
           item.append(label);
         }
-        if (entry.state === 'pending' && (!entry.recipient || !entry.results?.length)) {
+        if (entry.state === 'pending' && !entry.recipient) {
           item.append(button('duelGetLink', () => displayLink(entry.id)));
         }
       }
@@ -149,7 +154,7 @@
     }
 
     function renderInbox(inbox) {
-      const hasPending = inbox.received.some(entry => entry.state === 'pending');
+      hasPending = inbox.received.some(entry => entry.state === 'pending');
       el('friendsDuelIndicator').classList.toggle('hidden', !hasPending);
       el('friendsBtn').setAttribute('aria-label', t(hasPending ? 'duelIndicatorLabel' : 'friendsTitle'));
       if (!inView()) return;
@@ -228,7 +233,9 @@
       if (current !== revision || compose !== composeRevision || !inView()) return;
       if (!runs.length) { status(t('duelNoSource')); return; }
       peer = member;
+      el('duelLinkBox').classList.add('hidden');
       el('duelComposeTitle').textContent = member ? t('duelTo', { name: member.nickname }) : t('duelShared');
+      el('duelCreate').textContent = member ? t('duelSendTo', { name: member.nickname }) : t('duelCreateLink');
       el('duelRun').replaceChildren(...runs.map(run => {
         const option = document.createElement('option');
         option.value = run.run_id;
@@ -250,12 +257,13 @@
     bind('duelCreate', async current => {
       const option = el('duelRun').selectedOptions?.[0] || [...el('duelRun').options].find(item => item.selected) || el('duelRun').options[0];
       if (!option) return;
-      const { id } = await request('create_challenge', { run_id: option.value, recipient_id: peer?.id ?? null });
+      const recipient = peer;
+      const { id } = await request('create_challenge', { run_id: option.value, recipient_id: recipient?.id ?? null });
       if (current !== revision || !inView()) return;
       el('duelComposer').classList.add('hidden');
-      displayLink(id);
+      if (!recipient) displayLink(id);
       await refresh();
-      if (current === revision) status(t('duelCreated'));
+      if (current === revision) status(recipient ? t('duelSentTo', { name: recipient.nickname }) : t('duelCreated'));
     });
     bind('duelCopy', async () => {
       const field = el('duelLink');
@@ -273,11 +281,13 @@
       chooseSource,
       refresh,
       open,
+      get hasPending() { return hasPending; },
       hasIncoming: () => Boolean(incoming()),
       preview,
       setPlayer(id) {
         if (id === owner) return;
         owner = id;
+        hasPending = false;
         revision++;
         inboxRequest = null;
         el('duelIncoming').replaceChildren();

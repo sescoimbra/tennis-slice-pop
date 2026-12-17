@@ -9,6 +9,7 @@
     let pending = null;
     let ownInvite = null;
     let ownLink = '';
+    let inviteRequest;
     let generation = 0;
     let owner;
     let loading = false;
@@ -75,7 +76,11 @@
       if (blocked) {
         actions.append(button('friendsUnblock', change('unblock_user')));
       } else {
-        if (duels) actions.append(button('duelCreate', () => duels.chooseSource(member)));
+        if (duels) {
+          const challenge = button('duelCreate', () => duels.chooseSource(member));
+          challenge.setAttribute('aria-label', t('duelSendTo', { name: member.nickname }));
+          actions.append(challenge);
+        }
         actions.append(button('friendsRemove', change('remove_friend')), button('friendsBlock', change('block_user')));
       }
       const report = document.createElement('details');
@@ -130,6 +135,18 @@
       });
     }
 
+    function prepareInvite() {
+      if (!owner || !online() || Date.parse(ownInvite?.expires_at) > Date.now()) return Promise.resolve();
+      if (inviteRequest) return inviteRequest;
+      const account = owner;
+      inviteRequest = request('get_or_create_my_invite').then(invite => {
+        if (owner !== account) return;
+        ownInvite = invite;
+        renderInvite();
+      }).finally(() => { if (owner === account) inviteRequest = null; });
+      return inviteRequest;
+    }
+
     async function preview() {
       el('friendsInvitePrompt').classList.add('hidden');
       const previous = currentInvite();
@@ -174,8 +191,8 @@
       }
     }
 
-    async function run(control, action) {
-      if (!owner || loading || acting || !online()) return;
+    async function run(control, action, independent = false) {
+      if (!owner || (loading && !independent) || acting || !online()) return;
       acting = true;
       control.disabled = true;
       const previous = owner;
@@ -185,11 +202,15 @@
       finally { acting = false; control.disabled = false; }
     }
 
-    function bind(id, action) {
-      el(id).addEventListener('click', event => run(event.currentTarget, action));
+    function bind(id, action, independent = false) {
+      el(id).addEventListener('click', event => run(event.currentTarget, action, independent));
     }
 
-    async function copyOrShare(share) {
+    async function copyOrShare(share, account) {
+      if (Date.parse(ownInvite?.expires_at) <= Date.now() || !ownLink) {
+        await prepareInvite();
+        if (owner !== account || !dialogOpen()) return;
+      }
       if (!ownLink) return;
       if (share && typeof navigator.share === 'function') {
         try { await navigator.share({ text: t('friendsShareText', { link: ownLink }) }); return; }
@@ -199,22 +220,28 @@
         await navigator.clipboard.writeText(ownLink);
         status(t('friendsCopied'));
       } catch (_) {
-        el('friendsLinkV2').focus();
-        el('friendsLinkV2').select();
+        const field = el('friendsLinkV2');
+        field.classList.remove('hidden');
+        field.focus();
+        field.select();
         status(t('friendsCopyManual'));
       }
     }
 
-    for (const [id, operation] of [['friendsShowCode', 'get_or_create_my_invite'], ['friendsNewCode', 'regenerate_my_invite']]) {
-      bind(id, async previous => {
-        const result = await request(operation);
-        if (owner !== previous) return;
-        ownInvite = result;
-        renderInvite();
-      });
-    }
-    bind('friendsCopyLinkV2', () => copyOrShare(false));
-    bind('friendsShareV2', () => copyOrShare(true));
+    const inviteTab = document.querySelector('[data-friends-tab="invite"]');
+    const loadInvite = () => prepareInvite().catch(error => { if (dialogOpen()) status(errorText(error)); });
+    inviteTab.addEventListener('click', loadInvite);
+    el('friendsCodeDetails').addEventListener('toggle', event => { if (event.currentTarget.open) loadInvite(); });
+    bind('friendsNewCode', async previous => {
+      if (inviteRequest) await inviteRequest;
+      if (owner !== previous) return;
+      const result = await request('regenerate_my_invite');
+      if (owner !== previous) return;
+      ownInvite = result;
+      renderInvite();
+    });
+    bind('friendsCopyLinkV2', previous => copyOrShare(false, previous), true);
+    bind('friendsShareV2', previous => copyOrShare(true, previous), true);
     bind('friendsPreviewCode', async () => {
       const code = el('friendsEnterCode').value.trim();
       if (!code) { status(t('friendsInviteInvalid')); return; }
@@ -252,8 +279,11 @@
         owner = id;
         ownInvite = null;
         ownLink = '';
+        inviteRequest = null;
         loading = false;
         el('friendsCodeBox').classList.add('hidden');
+        el('friendsCodeDetails').open = false;
+        el('friendsLinkV2').classList.add('hidden');
         el('friendsInvitePrompt').classList.add('hidden');
         el('friendsListV2').replaceChildren();
         el('friendsBlockedList').replaceChildren();
@@ -268,6 +298,7 @@
           return;
         }
         duels?.show();
+        if (inviteTab.getAttribute('aria-pressed') === 'true') loadInvite();
         load();
       },
       forgetInvite() { remember(null); },

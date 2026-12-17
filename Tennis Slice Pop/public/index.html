@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#6d3829" />
-  <meta name="slice-pop-version" content="tennis-slice-pop-132" />
+  <meta name="slice-pop-version" content="tennis-slice-pop-133" />
   <meta name="description" content="Tennis Slice Pop: a free online tennis game. Test your reflexes, hit ACEs, beat your best rally and challenge your friends." data-i18n-content="metaDescription" />
   <title data-i18n="pageTitle">Tennis Slice Pop — Free online tennis game</title>
   <meta property="og:site_name" content="Tennis Slice Pop" />
@@ -12,9 +12,9 @@
   <meta property="og:description" content="Test your reflexes, hit ACEs, beat your best rally and challenge your friends." data-i18n-content="shareDescription" />
   <meta property="og:type" content="website" />
   <meta name="apple-mobile-web-app-title" content="Tennis Slice Pop" />
-  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-132" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-132" />
-  <link rel="icon" href="icon.svg?v=tennis-slice-pop-132" />
+  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-133" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-133" />
+  <link rel="icon" href="icon.svg?v=tennis-slice-pop-133" />
   <link rel="preload" href="fonts/unbounded-variable.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" as="image" href="assets/appnoia-logo.png" fetchpriority="high" />
   <link rel="preload" as="image" href="assets/ball-felt.png" />
@@ -22,13 +22,13 @@
   <link rel="preload" as="image" href="assets/ball-out-felt.png" />
   <link rel="preload" as="image" href="assets/stadium-desktop.jpg" media="(min-aspect-ratio: 4/5)" />
   <link rel="preload" as="image" href="assets/stadium-mobile.jpg" media="(aspect-ratio < 4/5)" />
-  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-132" />
-  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-132" />
-  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-132" />
-  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-132" />
-  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-132" />
-  <script src="i18n.js?v=tennis-slice-pop-132"></script>
-  <script src="court-theme.js?v=tennis-slice-pop-132"></script>
+  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-133" />
+  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-133" />
+  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-133" />
+  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-133" />
+  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-133" />
+  <script src="i18n.js?v=tennis-slice-pop-133"></script>
+  <script src="court-theme.js?v=tennis-slice-pop-133"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute">
@@ -285,8 +285,9 @@
         <div class="end-actions">
           <button class="text-button hidden" id="resultRankingBtn" type="button"></button>
           <button class="btn-play play-action" id="replayBtn" data-i18n="playAgain">ONE MORE</button>
-          <button class="btn-play play-action" id="shareBtn" type="button" data-i18n="challengeFriend">CHALLENGE A FRIEND</button>
+          <button class="btn-play play-action" id="shareBtn" type="button" data-i18n="duelCopyResult">COPY CHALLENGE LINK</button>
           <p class="account-status hidden" id="shareStatus" role="status"></p>
+          <button class="text-button friends-touch hidden" id="shareVerifiedPlay" type="button" data-i18n="duelPlayVerified">Play a verified match</button>
           <button class="text-button back-navigation" id="courtLobbyBtn" type="button" data-i18n="mainMenu">MAIN MENU</button>
         </div>
         <div class="result-progress">
@@ -396,18 +397,18 @@
         <div id="friendsInvitePanel">
         <section class="friends-invite-section" aria-labelledby="friendsInviteHeading">
           <h3 id="friendsInviteHeading" data-i18n="friendsInviteHeading">Invite</h3>
-          <button type="button" class="btn-copy friends-touch" id="friendsShowCode" data-i18n="friendsGetCode">Get my code</button>
-          <div id="friendsCodeBox" class="hidden">
-            <p class="friends-code" id="friendsOwnCode"></p>
-            <p id="friendsInviteUsage" class="privacy-note"></p>
-            <label class="sr-only" for="friendsLinkV2" data-i18n="friendsCopy">Copy link</label>
-            <input id="friendsLinkV2" class="account-input" type="text" readonly autocomplete="off" />
-            <div class="friends-actions">
-              <button type="button" class="text-button friends-touch" id="friendsCopyLinkV2" data-i18n="friendsCopy">Copy link</button>
-              <button type="button" class="text-button friends-touch" id="friendsShareV2" data-i18n="friendsShare">Share</button>
+          <button type="button" class="btn-copy friends-touch" id="friendsShareV2" data-i18n="friendsShareInvite">Share invitation</button>
+          <button type="button" class="text-button friends-touch" id="friendsCopyLinkV2" data-i18n="friendsCopy">Copy link</button>
+          <details id="friendsCodeDetails">
+            <summary class="friends-touch" data-i18n="friendsShowInviteCode">Invitation code</summary>
+            <div id="friendsCodeBox" class="hidden">
+              <p class="friends-code" id="friendsOwnCode"></p>
+              <p id="friendsInviteUsage" class="privacy-note"></p>
               <button type="button" class="text-button friends-touch" id="friendsNewCode" data-i18n="friendsRegenerate">Generate new code</button>
             </div>
-          </div>
+          </details>
+          <label class="sr-only" for="friendsLinkV2" data-i18n="friendsCopy">Copy link</label>
+          <input id="friendsLinkV2" class="account-input hidden" type="text" readonly autocomplete="off" />
           <label for="friendsEnterCode" data-i18n="friendsEnterCode">Friend’s code</label>
           <input id="friendsEnterCode" class="account-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
           <button type="button" class="text-button friends-touch" id="friendsPreviewCode" data-i18n="friendsCheckCode">Check code</button>
@@ -422,7 +423,7 @@
             <h3 id="duelComposeTitle"></h3>
             <label for="duelRun" data-i18n="duelChooseRun">Verified score to beat</label>
             <select id="duelRun" class="account-input"></select>
-            <button id="duelCreate" class="btn-copy" type="button" data-i18n="duelCreate">Create challenge</button>
+            <button id="duelCreate" class="btn-copy" type="button"></button>
             <button id="duelCancelCompose" class="text-button friends-touch" type="button" data-i18n="cancel">Cancel</button>
           </section>
           <div id="duelLinkBox" class="hidden friends-invite-section">
@@ -562,20 +563,20 @@
   </dialog>
 
   <script>window.TennisSlicePopI18n.apply();</script>
-  <script src="pwa-update.js?v=tennis-slice-pop-132"></script>
-  <script src="ranking-core.js?v=tennis-slice-pop-132"></script>
-  <script src="ranked-replay.js?v=tennis-slice-pop-132"></script>
-  <script src="profile.js?v=tennis-slice-pop-132"></script>
-  <script src="progress.js?v=tennis-slice-pop-132"></script>
-  <script src="vendor/supabase.js?v=tennis-slice-pop-132"></script>
-  <script src="auth.js?v=tennis-slice-pop-132"></script>
-  <script src="ranking-config.js?v=tennis-slice-pop-132"></script>
-  <script src="friends.js?v=tennis-slice-pop-132"></script>
-  <script src="challenges.js?v=tennis-slice-pop-132"></script>
-  <script src="game.js?v=tennis-slice-pop-132"></script>
-  <script src="ranking-ui.js?v=tennis-slice-pop-132"></script>
-  <script src="settings.js?v=tennis-slice-pop-132"></script>
-  <script src="intro-quotes.js?v=tennis-slice-pop-132"></script>
-  <script src="intro.js?v=tennis-slice-pop-132"></script>
+  <script src="pwa-update.js?v=tennis-slice-pop-133"></script>
+  <script src="ranking-core.js?v=tennis-slice-pop-133"></script>
+  <script src="ranked-replay.js?v=tennis-slice-pop-133"></script>
+  <script src="profile.js?v=tennis-slice-pop-133"></script>
+  <script src="progress.js?v=tennis-slice-pop-133"></script>
+  <script src="vendor/supabase.js?v=tennis-slice-pop-133"></script>
+  <script src="auth.js?v=tennis-slice-pop-133"></script>
+  <script src="ranking-config.js?v=tennis-slice-pop-133"></script>
+  <script src="friends.js?v=tennis-slice-pop-133"></script>
+  <script src="challenges.js?v=tennis-slice-pop-133"></script>
+  <script src="game.js?v=tennis-slice-pop-133"></script>
+  <script src="ranking-ui.js?v=tennis-slice-pop-133"></script>
+  <script src="settings.js?v=tennis-slice-pop-133"></script>
+  <script src="intro-quotes.js?v=tennis-slice-pop-133"></script>
+  <script src="intro.js?v=tennis-slice-pop-133"></script>
 </body>
 </html>

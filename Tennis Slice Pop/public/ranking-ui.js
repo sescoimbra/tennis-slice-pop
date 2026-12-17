@@ -120,7 +120,8 @@
       const active = profileComplete() && online();
       el('friendsAccountBtn').classList.toggle('hidden', active || !online() || !client.authAvailable);
       el('friendsAccountBtn').textContent = t(player ? 'friendsComplete' : 'login');
-      if (!active) friendsStatus(t(!online() ? 'accountOffline' : player ? 'friendsProfile' : 'friendsLogin'));
+      if (!active) friendsStatus(t(!online() ? 'accountOffline' : player ? 'friendsProfile'
+        : friendsV2.hasInvite ? 'friendsInviteLogin' : 'friendsLogin'));
       friendsV2.setPlayer(profileComplete() ? player.id : null);
       duels?.setPlayer(profileComplete() ? player.id : null);
       friendsV2.show();
@@ -797,17 +798,25 @@
   window.TennisSlicePopLobby = Object.freeze({
     enterCourt,
     get hasIncomingDuel() { return Boolean(duels?.hasIncoming()); },
-    createResultChallenge: duels ? async () => {
+    createResultChallenge: duels ? async (progress = () => {}) => {
       const result = shareableResult;
       if (!result || result.owner !== player?.id) throw new LocalisedError('duelNoSource');
-      if (!result.matchId) await submitPending();
+      if (!result.matchId) {
+        progress('duelValidating');
+        await submitPending();
+      }
       if (result !== shareableResult || result.owner !== player?.id) throw new LocalisedError('duelNoSource');
       if (result.rejected) throw new LocalisedError('rankedResultRejected');
       if (!result.matchId) throw new LocalisedError('duelShareVerified');
+      progress('duelCreatingLink');
       const { id } = await client.friendsV2('create_challenge', { run_id: result.matchId });
       return id;
     } : undefined,
     get canPlayDaily() { return profileComplete(); },
+    playVerified() {
+      if (!online()) { showAccount(t('modeNeedsConnection')); return; }
+      if (requirePlayProfile()) return play('free', true);
+    },
     play: () => play('free', true),
     challenge: () => play('free', false, true),
     replay: () => play(lastPlay.mode, lastPlay.ranked),
@@ -816,6 +825,7 @@
   el('friendsBtn').addEventListener('click', () => {
     friendsFromBoard = false;
     showFriends();
+    if (duels?.hasPending) duels.open();
   });
   function closeFriends() {
     el('friendsDialog').close();
@@ -890,6 +900,11 @@
     });
   });
   window.addEventListener('slice-pop:intro-finished', () => { if (!openIncomingDuel()) openIncomingInvite(); });
+  window.addEventListener('slice-pop:duel-play-later', () => {
+    window.TennisSlicePopCourt.showLobby();
+    showFriends();
+    duels.open();
+  });
   el('incomingDuelBack').addEventListener('click', () => {
     duels?.forget();
     el('incomingDuelDialog').close();
