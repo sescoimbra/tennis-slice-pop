@@ -1,10 +1,14 @@
 (function (root) {
   'use strict';
-  const VERSION = 'slice-pop-replay-v1';
+  const LEGACY_VERSION = 'slice-pop-replay-v1';
+  const VERSION = 'slice-pop-replay-v2';
   const MAX_INPUTS = 4096;
   const MAX_DURATION = 300000;
 
-  function create(seed) {
+  const spawnFactors = Object.freeze({ clay: 1.12, hard: 1, grass: 0.90 });
+  const spawnInterval = (delay, surface) => Math.round(delay * (spawnFactors[surface] ?? 1));
+
+  function create(seed, surface, version = VERSION) {
     let randomState = seed >>> 0;
     function random() {
       randomState = (randomState + 0x6D2B79F5) >>> 0;
@@ -21,7 +25,8 @@
     let lastSpawn = -1;
     const frenzy = () => deadline - now <= 10000;
     const delay = (min, max) => min + Math.floor(random() * (max - min));
-    const spawnDelay = () => frenzy() ? delay(320, 620) : delay(620, 1250);
+    const spawnDelay = () => spawnInterval(frenzy() ? delay(320, 620) : delay(620, 1250),
+      version === VERSION ? surface : undefined);
     let nextSpawn = spawnDelay();
 
     function spawn() {
@@ -105,9 +110,10 @@
     };
   }
 
-  function replay(seed, inputs) {
+  function replay(seed, inputs, surface, version = VERSION) {
+    if (version !== LEGACY_VERSION && (version !== VERSION || (surface !== undefined && !Object.hasOwn(spawnFactors, surface)))) return null;
     if (!Array.isArray(inputs) || inputs.length > MAX_INPUTS) return null;
-    const match = create(seed);
+    const match = create(seed, surface, version);
     let previous = 0;
     for (const input of inputs) {
       if (!Array.isArray(input) || input.length !== 2) return null;
@@ -120,5 +126,5 @@
     return match.result();
   }
 
-  root.TennisSlicePopRankedReplay = Object.freeze({ VERSION, MAX_INPUTS, create, replay });
+  root.TennisSlicePopRankedReplay = Object.freeze({ VERSION, LEGACY_VERSION, MAX_INPUTS, create, replay, spawnInterval });
 })(globalThis);

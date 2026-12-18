@@ -416,7 +416,7 @@ function scheduleNextSpawn() {
   setRoundTimeout(() => {
     doSpawn();
     scheduleNextSpawn();
-  }, delay);
+  }, globalThis.TennisSlicePopRankedReplay.spawnInterval(delay, State.surface));
 }
 
 function doSpawn() {
@@ -852,7 +852,7 @@ function startRound(options = {}) {
   missionEligible = options.missionEligible !== false;
   streakEligible = options.streakEligible !== false;
   rankedRound = options.ranked ? {
-    engine: globalThis.TennisSlicePopRankedReplay.create(State.seed), elapsed: 0, inputs: [],
+    engine: globalThis.TennisSlicePopRankedReplay.create(State.seed, State.surface), elapsed: 0, inputs: [],
   } : null;
   Music.stop();
   Feedback.reset();
@@ -977,7 +977,7 @@ function toggleHaptics() {
 // ---------- Eventos ----------
 function bindEvents() {
   $('usedMatchInviteDialog').addEventListener('close', () => {
-    if (State.phase !== 'playing') window.TennisSlicePopCourt?.showCourtSelection();
+    if (State.phase !== 'playing') window.TennisSlicePopCourt?.showLobby();
   });
   $('playBtn').addEventListener('click', () => {
     if (window.TennisSlicePopLobby) window.TennisSlicePopLobby.play();

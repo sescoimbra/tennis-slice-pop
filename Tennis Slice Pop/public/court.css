@@ -95,7 +95,7 @@ body::before { opacity: 0; }
 /* The entry screen is a club entrance, with a court-side play card. */
 .court-entry {
   --overlay-gutter: 36px;
-  --entry-top: max(36px, env(safe-area-inset-top));
+  --entry-top: max(76px, calc(env(safe-area-inset-top) + 60px));
   --entry-bottom: max(36px, env(safe-area-inset-bottom));
   display: block; padding-block: var(--entry-top) var(--entry-bottom);
   overflow: hidden auto; touch-action: pan-y;
@@ -199,13 +199,22 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .court-heading { margin-top: 12px; font: 500 21px var(--font-cond); letter-spacing: .4px; color: #fff; }
 .court-intro-copy { margin-top: 4px; color: var(--muted); font: 400 13px/1.65 var(--font-cond); }
 .court-intro-copy br { display: none; }
-.surface-picker { width: min(470px, 100%); }
+.surface-picker {
+  width: min(470px, 100%); margin-inline: auto; padding: 18px;
+  border: 1px solid var(--sb-edge); border-radius: 18px; background: var(--sb-bg);
+}
 .surface-picker-heading {
   display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 10px; align-items: center; min-height: 34px; margin-bottom: 8px;
 }
 .surface-picker-label { color: #fff; font: 600 10px/1.35 var(--font-cond); letter-spacing: 1.8px; }
 .surface-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.surface-options:has(button[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.surface-options button[hidden] { display: none; }
+.court-picker-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.court-picker-top h2 { font: 600 18px var(--font-display); color: var(--paper); }
+.ranking-courts button { display: grid; gap: 3px; justify-items: center; }
+.ranking-courts small { font-size: 11px; }
 .surface-options button {
   display: flex; flex-direction: column; align-items: flex-start; min-width: 0;
   padding: 9px; border: 1px solid #f8efdc30; border-radius: 9px;
@@ -392,7 +401,7 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 @media (max-width: 900px) {
   .court-entry {
     --overlay-gutter: 16px;
-    --entry-top: max(22px, env(safe-area-inset-top));
+    --entry-top: max(68px, calc(env(safe-area-inset-top) + 52px));
     --entry-bottom: max(30px, env(safe-area-inset-bottom));
   }
   .court-lobby { width: min(440px, 100%); padding-inline: 5px; }
@@ -435,6 +444,8 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 }
 #startScreen > .lobby-panel::before { display: none; }
 #startScreen .lobby-topline { padding: 0; gap: 16px; }
+#startScreen .court-wordmark { font-size: clamp(24px, 8vw, 39px); margin: 0; }
+#startScreen .court-wordmark .brand-tennis { font-size: .29em; }
 #startScreen .lobby-kicker { color: #f5f2e6; font-size: 11px; letter-spacing: 1.8px; }
 #startScreen .menu-court-back { margin: 0; padding: 8px 0 8px 12px; color: #e9e8df; white-space: nowrap; }
 #startScreen .lobby-hero { margin: 38px 0 30px; }
@@ -598,6 +609,7 @@ button.play-action { display: flex; align-items: center; justify-content: space-
 
 /* Keep the menu card clear of the shared account and settings controls. */
 #startScreen.game-menu {
+  align-items: flex-start;
   --toolbar-top-space: max(76px, calc(env(safe-area-inset-top) + 60px));
   padding-top: var(--toolbar-top-space);
 }

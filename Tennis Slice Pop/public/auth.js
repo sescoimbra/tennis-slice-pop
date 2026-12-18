@@ -106,7 +106,7 @@
       authAvailable: true,
       rankingAvailable: config.rankingEnabled === true,
       rankedPlayAvailable: config.rankingEnabled === true,
-      startMatch: input => ranking('start', input),
+      startMatch: input => ranking('start', { ...input, rules_version: root.TennisSlicePopRankedReplay.VERSION }),
       submitMatch: input => ranking('submit', input),
       getLeaderboard: input => ranking('leaderboard', input),
       getDailyChallenge: () => root.TennisSlicePopRanking.practiceChallenge(),

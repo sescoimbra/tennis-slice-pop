@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#6d3829" />
-  <meta name="slice-pop-version" content="tennis-slice-pop-134" />
+  <meta name="slice-pop-version" content="tennis-slice-pop-135" />
   <meta name="description" content="Tennis Slice Pop: a free online tennis game. Test your reflexes, hit ACEs, beat your best rally." data-i18n-content="metaDescription" />
   <title data-i18n="pageTitle">Tennis Slice Pop — Free online tennis game</title>
   <meta property="og:site_name" content="Tennis Slice Pop" />
@@ -12,9 +12,9 @@
   <meta property="og:description" content="Test your reflexes, hit ACEs, beat your best rally." data-i18n-content="shareDescription" />
   <meta property="og:type" content="website" />
   <meta name="apple-mobile-web-app-title" content="Tennis Slice Pop" />
-  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-134" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-134" />
-  <link rel="icon" href="icon.svg?v=tennis-slice-pop-134" />
+  <link rel="manifest" href="manifest.json?v=tennis-slice-pop-135" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tennis-slice-pop-135" />
+  <link rel="icon" href="icon.svg?v=tennis-slice-pop-135" />
   <link rel="preload" href="fonts/unbounded-variable.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preload" as="image" href="assets/appnoia-logo.png" fetchpriority="high" />
   <link rel="preload" as="image" href="assets/ball-felt.png" />
@@ -22,13 +22,13 @@
   <link rel="preload" as="image" href="assets/ball-out-felt.png" />
   <link rel="preload" as="image" href="assets/stadium-desktop.jpg" media="(min-aspect-ratio: 4/5)" />
   <link rel="preload" as="image" href="assets/stadium-mobile.jpg" media="(aspect-ratio < 4/5)" />
-  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-134" />
-  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-134" />
-  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-134" />
-  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-134" />
-  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-134" />
-  <script src="i18n.js?v=tennis-slice-pop-134"></script>
-  <script src="court-theme.js?v=tennis-slice-pop-134"></script>
+  <link rel="stylesheet" href="styles.css?v=tennis-slice-pop-135" />
+  <link rel="stylesheet" href="ranking.css?v=tennis-slice-pop-135" />
+  <link rel="stylesheet" href="court.css?v=tennis-slice-pop-135" />
+  <link rel="stylesheet" href="court-surfaces.css?v=tennis-slice-pop-135" />
+  <link rel="stylesheet" href="intro.css?v=tennis-slice-pop-135" />
+  <script src="i18n.js?v=tennis-slice-pop-135"></script>
+  <script src="court-theme.js?v=tennis-slice-pop-135"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" focusable="false" style="position: absolute">
@@ -139,40 +139,36 @@
     </div>
 
     <!-- Ecrã de início -->
-    <section class="overlay court-entry" id="courtSelectScreen" aria-label="Choose a court" data-i18n-aria-label="chooseCourt">
+    <section class="overlay hidden court-entry" id="courtSelectScreen" aria-label="Choose a court" data-i18n-aria-label="chooseCourt">
       <div class="court-lobby">
-        <div class="court-intro">
-          <h1 class="court-wordmark" aria-label="Tennis Slice Pop">
-            <small class="brand-tennis" aria-hidden="true">TENNIS</small>
-            <span class="wordmark-slice" aria-hidden="true">SLICE</span>
-            <span class="wordmark-pop" aria-hidden="true">POP<i class="wordmark-ball"></i></span>
-          </h1>
-          <h2 class="court-heading" data-i18n="courtHeading">The court is yours.</h2>
-          <p class="court-intro-copy"><span data-i18n="courtIntro">Find your rhythm. Feel every shot.</span><br> <span data-i18n="courtIntroRally">Your next great rally starts here.</span></p>
-        </div>
+
         <div class="surface-picker">
+          <div class="court-picker-top">
+            <h2 id="courtModeTitle" data-i18n="freePlay">Free Play</h2>
+            <button type="button" class="text-button back-navigation" id="menuCourtBackBtn" data-i18n="back">Back</button>
+          </div>
           <div class="surface-picker-heading">
             <p class="surface-picker-label" data-i18n="chooseSurface">CHOOSE YOUR SURFACE</p>
             <p id="surfaceDescription" class="surface-description" aria-live="polite" data-i18n="clayDescription">Warm terracotta. Chalk lines. Club spirit.</p>
           </div>
           <div class="surface-options" role="group" aria-label="Court surface" data-i18n-aria-label="surfaceGroup">
-            <button type="button" data-surface-option="clay" aria-pressed="true"><span class="surface-swatch swatch-clay" aria-hidden="true"></span><span data-i18n="clay">Clay</span><small>CLAY COURT</small></button>
-            <button type="button" data-surface-option="hard" aria-pressed="false"><span class="surface-swatch swatch-hard" aria-hidden="true"></span><span data-i18n="hard">Hard</span><small>HARD COURT</small></button>
-            <button type="button" data-surface-option="grass" aria-pressed="false"><span class="surface-swatch swatch-grass" aria-hidden="true"></span><span data-i18n="grass">Grass</span><small>GRASS COURT</small></button>
+            <button type="button" data-surface-option="clay" aria-pressed="true"><span class="surface-swatch swatch-clay" aria-hidden="true"></span><span data-i18n="clay">Clay</span><small data-i18n="difficultyEasy">Easy</small></button>
+            <button type="button" data-surface-option="hard" aria-pressed="false"><span class="surface-swatch swatch-hard" aria-hidden="true"></span><span data-i18n="hard">Hard</span><small data-i18n="difficultyMedium">Medium</small></button>
+            <button type="button" data-surface-option="grass" aria-pressed="false"><span class="surface-swatch swatch-grass" aria-hidden="true"></span><span data-i18n="grass">Grass</span><small data-i18n="difficultyHard">Hard</small></button>
           </div>
-          <button class="btn-play enter-court play-action" id="enterCourtBtn" type="button" data-i18n="enterCourt">ENTER THE COURT</button>
         </div>
       </div>
     </section>
 
-    <section class="overlay hidden game-menu" id="startScreen" aria-label="Match setup" data-i18n-aria-label="matchSetup">
+    <section class="overlay game-menu" id="startScreen" aria-label="Match setup" data-i18n-aria-label="matchSetup">
       <div class="panel lobby-panel">
         <div class="lobby-scroll">
           <div class="lobby-topline">
-            <span class="lobby-kicker" data-court-name data-i18n="clayName">CLAY</span>
-            <button class="text-button back-navigation menu-court-back" id="menuCourtBackBtn" type="button">
-              <span data-i18n="changeSurface">Change surface</span>
-            </button>
+          <h1 class="court-wordmark" aria-label="Tennis Slice Pop">
+            <small class="brand-tennis" aria-hidden="true">TENNIS</small>
+            <span class="wordmark-slice" aria-hidden="true">SLICE</span>
+            <span class="wordmark-pop" aria-hidden="true">POP<i class="wordmark-ball"></i></span>
+          </h1>
           </div>
           <div class="lobby-hero">
             <p class="lobby-eyebrow" data-i18n="courtAwaits">THE COURT AWAITS</p>
@@ -305,7 +301,7 @@
     <div class="dialog-heading"><h2 id="usedMatchInviteTitle" data-i18n="retiredLinkTitle">Link retired</h2></div>
     <p id="usedMatchInviteStatus" data-i18n="retiredLinkBody">The game has moved to a global leaderboard. Choose a court to keep playing.</p>
     <form class="match-dialog-actions" method="dialog">
-      <button class="btn-play" type="submit" data-i18n="chooseCourt">Choose a court</button>
+      <button class="btn-play" type="submit" data-i18n="mainMenu">Main menu</button>
     </form>
   </dialog>
 
@@ -313,6 +309,11 @@
     <div class="panel-back"><button class="text-button back-navigation" type="button" data-close-dialog data-i18n="back">BACK</button></div>
     <div class="dialog-heading"><div><p class="lobby-kicker" data-i18n="everyoneCourt">THE COURT IS FOR EVERYONE</p><h2 id="rankingTitle" data-i18n="leaderboard">Leaderboard</h2></div></div>
     <div class="ranking-controls">
+      <div class="period-switch ranking-courts" role="group" aria-label="Court difficulty" data-i18n-aria-label="courtDifficulty">
+        <button type="button" data-ranking-surface="clay" aria-pressed="true"><span data-i18n="clay">Clay</span><small data-i18n="difficultyEasy">Easy</small></button>
+        <button type="button" data-ranking-surface="hard" aria-pressed="false"><span data-i18n="hard">Hard</span><small data-i18n="difficultyMedium">Medium</small></button>
+        <button type="button" data-ranking-surface="grass" aria-pressed="false"><span data-i18n="grass">Grass</span><small data-i18n="difficultyHard">Hard</small></button>
+      </div>
       <div class="period-switch" role="group" aria-label="Leaderboard period" data-i18n-aria-label="rankingPeriod">
         <button type="button" data-period="global" aria-pressed="false" data-i18n="rankingGlobal">Global</button>
         <button type="button" data-period="day" aria-pressed="true" data-i18n="today">Today</button>
@@ -323,16 +324,7 @@
     <div class="ranking-table-wrap"><table class="ranking-table"><caption class="sr-only" data-i18n="rankingCaption">Each player’s best match in the selected period</caption><thead><tr><th scope="col">#</th><th scope="col" data-i18n="player">PLAYER</th><th scope="col" data-i18n="points">POINTS</th><th scope="col" data-i18n="rankingCourt">Surface</th></tr></thead><tbody id="rankingRows"></tbody></table></div>
     <div class="ranking-empty" id="rankingEmpty" role="status" aria-live="polite"><span class="empty-court" aria-hidden="true">↗</span><h3 id="rankingEmptyTitle" data-i18n="nextName">The next name could be yours.</h3><p id="rankingEmptyText"></p></div>
     <button class="text-button ranking-refresh hidden" id="rankingRefreshBtn" data-i18n="refreshRanking">REFRESH LEADERBOARD</button>
-    <div class="ranking-footer"><p id="rankingFooterText" data-i18n="rankingPrivacy">Your best verified match across all surfaces counts. Signed-in players can see your nickname and flag.</p></div>
-  </dialog>
-
-  <dialog id="courtEntryDialog" class="panel ranking-dialog court-entry-dialog" aria-labelledby="courtEntryTitle">
-    <div class="panel-back"><button id="courtEntryBackBtn" class="text-button back-navigation" type="button" data-i18n="back">BACK</button></div>
-    <div class="dialog-heading"><h2 id="courtEntryTitle" data-i18n="courtEntryTitle">Enter the court</h2></div>
-    <div class="court-entry-actions">
-      <button id="courtEntryLoginBtn" class="btn-play play-action" type="button" aria-haspopup="dialog" aria-controls="accountDialog" disabled data-i18n="login">LOG IN</button>
-      <button id="courtEntryGuestBtn" class="btn-play play-action" type="button" data-i18n="playAsGuest">PLAY AS A GUEST</button>
-    </div>
+    <div class="ranking-footer"><p id="rankingFooterText" data-i18n="rankingPrivacy">Your best verified match on the selected court counts. Signed-in players can see your nickname and flag.</p></div>
   </dialog>
 
   <dialog id="accountDialog" class="panel ranking-dialog account-dialog" aria-labelledby="accountTitle">
@@ -442,18 +434,18 @@
   </dialog>
 
   <script>window.TennisSlicePopI18n.apply();</script>
-  <script src="pwa-update.js?v=tennis-slice-pop-134"></script>
-  <script src="ranking-core.js?v=tennis-slice-pop-134"></script>
-  <script src="ranked-replay.js?v=tennis-slice-pop-134"></script>
-  <script src="profile.js?v=tennis-slice-pop-134"></script>
-  <script src="progress.js?v=tennis-slice-pop-134"></script>
-  <script src="vendor/supabase.js?v=tennis-slice-pop-134"></script>
-  <script src="auth.js?v=tennis-slice-pop-134"></script>
-  <script src="ranking-config.js?v=tennis-slice-pop-134"></script>
-  <script src="game.js?v=tennis-slice-pop-134"></script>
-  <script src="ranking-ui.js?v=tennis-slice-pop-134"></script>
-  <script src="settings.js?v=tennis-slice-pop-134"></script>
-  <script src="intro-quotes.js?v=tennis-slice-pop-134"></script>
-  <script src="intro.js?v=tennis-slice-pop-134"></script>
+  <script src="pwa-update.js?v=tennis-slice-pop-135"></script>
+  <script src="ranking-core.js?v=tennis-slice-pop-135"></script>
+  <script src="ranked-replay.js?v=tennis-slice-pop-135"></script>
+  <script src="profile.js?v=tennis-slice-pop-135"></script>
+  <script src="progress.js?v=tennis-slice-pop-135"></script>
+  <script src="vendor/supabase.js?v=tennis-slice-pop-135"></script>
+  <script src="auth.js?v=tennis-slice-pop-135"></script>
+  <script src="ranking-config.js?v=tennis-slice-pop-135"></script>
+  <script src="game.js?v=tennis-slice-pop-135"></script>
+  <script src="ranking-ui.js?v=tennis-slice-pop-135"></script>
+  <script src="settings.js?v=tennis-slice-pop-135"></script>
+  <script src="intro-quotes.js?v=tennis-slice-pop-135"></script>
+  <script src="intro.js?v=tennis-slice-pop-135"></script>
 </body>
 </html>

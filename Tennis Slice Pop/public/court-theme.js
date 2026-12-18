@@ -34,38 +34,40 @@
   }
   function showLobby() {
     root.TennisSlicePopGame?.refreshProgress?.();
+    document.getElementById('endScreen').classList.add('hidden');
     document.getElementById('courtSelectScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.remove('hidden');
+    root.TennisSlicePopGame?.syncMusic?.();
     document.getElementById('playBtn')?.focus({ preventScroll: true });
   }
-  function showCourtSelection() {
+  function showCourtSelection(requiredSurface) {
     document.getElementById('endScreen').classList.add('hidden');
     document.getElementById('startScreen').classList.add('hidden');
     document.getElementById('courtSelectScreen').classList.remove('hidden');
     root.TennisSlicePopGame?.syncMusic?.();
-    document.querySelector('[data-surface-option][aria-pressed="true"]')?.focus({ preventScroll: true });
+    for (const button of document.querySelectorAll('[data-surface-option]')) {
+      button.hidden = Boolean(requiredSurface && button.dataset.surfaceOption !== requiredSurface);
+    }
+    document.querySelector(`[data-surface-option="${requiredSurface || current}"]`)?.focus({ preventScroll: true });
   }
   function mount() {
     document.querySelectorAll('[data-surface-option]').forEach(button => {
       if (button.dataset.surfaceBound) return;
       button.dataset.surfaceBound = 'true';
-      button.addEventListener('click', () => select(button.dataset.surfaceOption));
+      button.addEventListener('click', () => {
+        if (root.TennisSlicePopLobby) root.TennisSlicePopLobby.selectCourt(button.dataset.surfaceOption);
+        else select(button.dataset.surfaceOption);
+      });
     });
     for (const id of ['courtLobbyBtn', 'menuCourtBackBtn']) {
       const back = document.getElementById(id);
       if (back && !back.dataset.courtBound) {
         back.dataset.courtBound = 'true';
-        back.addEventListener('click', showCourtSelection);
+        back.addEventListener('click', () => {
+          if (root.TennisSlicePopLobby) root.TennisSlicePopLobby.cancelCourtSelection();
+          else showLobby();
+        });
       }
-    }
-    const enter = document.getElementById('enterCourtBtn');
-    if (enter && !enter.dataset.courtBound) {
-      enter.dataset.courtBound = 'true';
-      enter.addEventListener('click', () => {
-        root.TennisSlicePopGame?.enterCourt?.();
-        if (root.TennisSlicePopLobby) root.TennisSlicePopLobby.enterCourt();
-        else showLobby();
-      });
     }
     paint();
   }

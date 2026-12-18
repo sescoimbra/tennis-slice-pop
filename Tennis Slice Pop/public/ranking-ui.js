@@ -14,7 +14,8 @@
   let player;
   let accountFromRanking = false;
   let checkingSession = true;
-  let accountFromEntry = false;
+  let selectedMatch = null;
+  let boardSurface = 'clay';
   let period = 'day';
   let activeMatch = null;
   let localOnly = false;
@@ -70,7 +71,6 @@
     el('rankingBtn').disabled = checkingSession || !profileComplete();
     el('lobbyBests').classList.toggle('hidden', !player);
     window.TennisSlicePopGame.setRecordOwner?.(player?.id ?? null);
-    el('courtEntryLoginBtn').disabled = checkingSession;
     el('accountMenuLabel').textContent = menuLabel;
     el('signInView').classList.toggle('hidden', Boolean(player) || recoveryMode);
     el('profileView').classList.toggle('hidden', !player || recoveryMode);
@@ -139,20 +139,20 @@
     const authReturn = !handledAuthReturn && (state?.returned || state?.error);
     if (authReturn) {
       handledAuthReturn = true;
-      accountFromEntry = !el('courtSelectScreen').classList.contains('hidden');
     }
     renderPlayer();
     submitPending();
-    if (player && !recoveryMode && !(authReturn && state?.error) &&
-        (accountFromEntry || el('courtEntryDialog').open)) {
-      enterLobby();
-    } else if (recoveryMode || authReturn) {
-      showAccount(state?.error || (recoveryMode ? t('confirmNewPassword') : player ? t('loggedIn') : t('loginLinkFailed')));
+    if (recoveryMode || state?.error && authReturn || authReturn && !profileComplete()) {
+      showAccount(state?.error || (recoveryMode ? t('confirmNewPassword') : player ? '' : t('loginLinkFailed')));
+    } else if (selectedMatch && profileComplete() && el('accountDialog').open) {
+      showMatchCourts();
     }
   }
   function renderPlayAvailability() {
     const readyProfile = profileComplete();
     el('playBtn').disabled = starting;
+    for (const button of document.querySelectorAll('[data-surface-option]')) button.disabled = starting;
+    el('menuCourtBackBtn').disabled = starting;
     el('dailyPlayBtn').disabled = starting || checkingSession || (readyProfile && (!dailyReady || !online()));
     el('lobbyMissionBtn').disabled = starting || checkingSession ||
       (readyProfile && online() && window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
@@ -258,7 +258,7 @@
     }
     emptyBoard(t('rankingLoadingTitle'), t('rankingLoadingBody'), true);
     try {
-      const response = await client.getLeaderboard({ period });
+      const response = await client.getLeaderboard({ period, surface: boardSurface });
       if (request !== boardRequest) return;
       const rows = Array.isArray(response) ? response : response?.rows;
       if (!Array.isArray(rows)) throw new LocalisedError('rankingLoadError');
@@ -298,7 +298,10 @@
       return;
     }
     if (!profileComplete()) { showAccount(); return; }
-    if (resetPeriod) selectRankingPeriod('day');
+    if (resetPeriod) {
+      selectRankingPeriod('day');
+      selectBoardSurface(window.TennisSlicePopCourt.surface);
+    }
     openDialog('rankingDialog');
     loadLeaderboard();
   }
@@ -314,47 +317,36 @@
     showAccount();
     return false;
   }
-  function enterLobby() {
-    if (player && !profileComplete()) {
-      accountFromEntry = true;
-      showAccount();
+  function selectBoardSurface(surface) {
+    boardSurface = surface;
+    for (const button of document.querySelectorAll('[data-ranking-surface]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.rankingSurface === surface));
+    }
+  }
+  function showMatchCourts() {
+    closeDialogs();
+    el('courtModeTitle').dataset.i18n = selectedMatch.mission ? 'missionToday' : selectedMatch.mode === 'daily' ? 'dailyChallenge' : 'freePlay';
+    el('courtModeTitle').textContent = t(el('courtModeTitle').dataset.i18n);
+    window.TennisSlicePopCourt.showCourtSelection(selectedMatch.surface);
+  }
+  function chooseMatch(mode, ranked, surface, mission = false) {
+    if (starting || window.TennisSlicePopGame.phase === 'playing') return;
+    selectedMatch = { mode, ranked, surface, mission };
+    if ((mode === 'daily' || mission) && (!online() || !requirePlayProfile())) {
+      if (!online()) showAccount(t('modeNeedsConnection'));
       return;
     }
-    accountFromEntry = false;
-    closeDialogs();
-    window.TennisSlicePopCourt.showLobby();
-  }
-  function enterCourt() {
-    if (recoveryMode) {
-      accountFromEntry = true;
-      showAccount(t('confirmNewPassword'));
-    } else if (player) {
-      enterLobby();
-    } else {
-      openDialog('courtEntryDialog');
-    }
-  }
-  function closeCourtEntry() {
-    el('courtEntryDialog').close();
-    el('enterCourtBtn').focus({ preventScroll: true });
+    if (player && !profileComplete() && online()) { showAccount(); return; }
+    showMatchCourts();
   }
   function backFromAccount() {
     if (deletingAccount) return;
     if (accountFromRanking) {
       accountFromRanking = false;
-      if (player) showRankings();
-      else el('accountDialog').close();
-    } else if (!accountFromEntry || player) {
-      accountFromEntry = false;
-      el('accountDialog').close();
-    } else if (!player && !authBusy && authMode !== 'login') {
-      setAuthMode('login');
-      el('authLoginMode').focus({ preventScroll: true });
-    } else {
-      accountFromEntry = false;
-      openDialog('courtEntryDialog');
-      el('courtEntryLoginBtn').focus({ preventScroll: true });
+      if (profileComplete()) { showRankings(); return; }
     }
+    selectedMatch = null;
+    el('accountDialog').close();
   }
 
   async function play(mode = 'free', ranked = false, surface, mission = false) {
@@ -409,7 +401,8 @@
       }
       activeMatch = session;
       localOnly = !session && mode === 'free' && (!online() || (ranked && client.rankedPlayAvailable));
-      lastPlay = { mode, ranked };
+      lastPlay = { mode, ranked, surface: mission ? selectedMatch?.surface : undefined, mission };
+      selectedMatch = null;
       closeDialogs();
       const options = { mode, seed, missionEligible: profileComplete() && online() };
       if (!online() && !session) options.streakEligible = false;
@@ -501,35 +494,36 @@
     renderResultAction();
   });
   window.TennisSlicePopLobby = Object.freeze({
-    enterCourt,
     get canPlayDaily() { return profileComplete(); },
-    play: () => play('free', true),
-    replay: () => play(lastPlay.mode, lastPlay.ranked),
+    play: () => chooseMatch('free', true),
+    replay: () => chooseMatch(lastPlay.mode, lastPlay.ranked, lastPlay.surface, lastPlay.mission),
+    cancelCourtSelection() {
+      selectedMatch = null;
+      window.TennisSlicePopCourt.showLobby();
+    },
+    selectCourt(surface) {
+      if (selectedMatch && (!selectedMatch.surface || selectedMatch.surface === surface)) {
+        return play(selectedMatch.mode, selectedMatch.ranked, surface, selectedMatch.mission);
+      }
+    },
   });
   el('rankingBtn').addEventListener('click', () => { if (profileComplete()) showRankings(true); });
   el('accountBtn').addEventListener('click', () => showAccount());
-  el('courtEntryLoginBtn').addEventListener('click', () => {
-    if (checkingSession) return;
-    accountFromEntry = true;
-    setAuthMode('login');
-    showAccount();
-  });
-  el('courtEntryGuestBtn').addEventListener('click', enterLobby);
-  el('courtEntryBackBtn').addEventListener('click', closeCourtEntry);
-  el('courtEntryDialog').addEventListener('cancel', event => { event.preventDefault(); closeCourtEntry(); });
   el('accountBackBtn').addEventListener('click', backFromAccount);
   el('dailyPlayBtn').addEventListener('click', () => {
-    if (!checkingSession && (dailyReady || !profileComplete())) play('daily', true);
+    if (!checkingSession && (dailyReady || !profileComplete())) chooseMatch('daily', true);
   });
   el('lobbyMissionBtn').addEventListener('click', () => {
     if (checkingSession || starting) return;
-    if (!requirePlayProfile()) return;
-    if (!online()) { showAccount(t('modeNeedsConnection')); return; }
     const { mode, surface } = window.TennisSlicePopProgress.status();
-    if (mode !== 'daily' || dailyReady) play(mode, false, surface, true);
+    chooseMatch(mode, false, surface, true);
   });
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
+  document.querySelectorAll('[data-ranking-surface]').forEach(button => button.addEventListener('click', () => {
+    selectBoardSurface(button.dataset.rankingSurface);
+    loadLeaderboard();
+  }));
   document.querySelectorAll('[data-period]').forEach(button => button.addEventListener('click', () => {
     selectRankingPeriod(button.dataset.period);
     loadLeaderboard();
@@ -630,7 +624,8 @@
       renderPlayer();
       showProfileDetails();
       el('accountStatus').textContent = t('profileSaved');
-      if (accountFromEntry && profileComplete()) enterLobby();
+      if (selectedMatch && profileComplete()) showMatchCourts();
+      else if (profileComplete()) closeDialogs();
     });
   });
   el('signOutBtn').addEventListener('click', async () => {
@@ -693,7 +688,7 @@
     });
   });
   el('accountDialog').addEventListener('cancel', event => {
-    if (deletingAccount || accountFromEntry || accountFromRanking) {
+    if (deletingAccount || selectedMatch || accountFromRanking) {
       event.preventDefault();
       backFromAccount();
     }
