@@ -91,6 +91,7 @@
     rankingWeek: ["Week", "Semana", "Semana", "Semaine"],
     rankingCourt: ["Surface", "Piso", "Superficie", "Surface"],
     courtDifficulty: ["Court difficulty", "Dificuldade do piso", "Dificultad de la superficie", "Difficulté de la surface"],
+    chooseDifficulty: ["Choose a difficulty", "Escolhe uma dificuldade", "Elige una dificultad", "Choisis une difficulté"],
     difficultyEasy: ["Easy", "Fácil", "Fácil", "Facile"],
     difficultyMedium: ["Medium", "Média", "Media", "Moyenne"],
     difficultyHard: ["Hard", "Difícil", "Difícil", "Difficile"],

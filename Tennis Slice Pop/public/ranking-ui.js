@@ -153,15 +153,13 @@
     el('playBtn').disabled = starting;
     for (const button of document.querySelectorAll('[data-surface-option]')) button.disabled = starting;
     el('menuCourtBackBtn').disabled = starting;
+    el('enterCourtBtn').disabled = starting;
     el('dailyPlayBtn').disabled = starting || checkingSession || (readyProfile && (!dailyReady || !online()));
     el('lobbyMissionBtn').disabled = starting || checkingSession ||
       (readyProfile && online() && window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
     const dailyButton = el('dailyPlayBtn');
     const dailyLabel = !checkingSession && !player ? 'dailyLoginAction' : 'dailyChallenge';
-    if (dailyButton.dataset.i18n !== dailyLabel) {
-      dailyButton.dataset.i18n = dailyLabel;
-      dailyButton.textContent = t(dailyLabel);
-    }
+    dailyButton.setAttribute('aria-label', t(dailyLabel));
     el('dailyCaption').classList.toggle('hidden', !checkingSession && !player);
     const caption = t(dailyCaptionKey);
     if (el('dailyCaption').textContent !== caption) el('dailyCaption').textContent = caption;
