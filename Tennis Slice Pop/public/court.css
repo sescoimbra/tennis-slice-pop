@@ -600,5 +600,5 @@ button.play-action { display: flex; align-items: center; justify-content: space-
   .surface-picker-label.is-chosen { display: none; }
   .surface-options { gap: 4px; }
   .surface-options button { min-height: 44px; padding-block: 4px; }
-  .enter-court { margin-top: 6px; }
+  #enterCourtBtn.enter-court { min-height: 44px; margin-top: 6px; padding-block: 6px; }
 }
