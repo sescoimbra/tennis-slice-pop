@@ -148,8 +148,11 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .surface-picker { width: 100%; }
 .surface-picker-label { margin-bottom: 10px; color: #d3dfe9; text-shadow: 0 1px 5px #071322; font: 500 13px/1.35 var(--font-cond); }
 .surface-picker-label.is-chosen { visibility: hidden; }
-.surface-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.surface-options:has(button[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.surface-options {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  width: min(calc(100% - 12px), 480px); margin-inline: auto;
+}
+.surface-options:has(button[hidden]) { grid-template-columns: minmax(0, 154px); justify-content: center; }
 .surface-options button[hidden] { display: none; }
 .court-picker-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .court-picker-top h2 { font: 600 18px var(--font-display); color: var(--paper); }
