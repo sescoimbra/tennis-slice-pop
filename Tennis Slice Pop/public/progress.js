@@ -58,12 +58,6 @@
 
   function resultFeedback(run, levels) {
     if (run.abandoned) return null;
-    if (run.friendTarget !== null && run.friendTarget !== undefined) {
-      const gap = run.friendTarget - run.score;
-      if (gap < 0) return { key: 'nearFriendWon', n: -gap };
-      if (gap === 0) return { key: 'nearFriendTied' };
-      if (gap * 4 < run.friendTarget) return { key: 'nearFriendLost', n: gap };
-    }
     if (run.previousBest !== null && run.previousBest !== undefined) {
       const gap = run.previousBest - run.score;
       if (gap < 0) return { key: 'nearRecordWon', n: -gap };

@@ -69,14 +69,11 @@
       updatePassword: password => call('updatePassword', { password }),
       saveNickname: nickname => call('saveNickname', { nickname: normalizeNickname(nickname) }),
       saveProfile: details => call('saveProfile', details),
-      friends: details => call('friends', details),
-      friendsV2: (operation, payload = {}) => call('friendsV2', { operation, payload }),
       signOut: () => call('signOut'),
       deleteAccount: confirmation => call('deleteAccount', { confirmation }),
       startMatch: (surface, owner, mode = 'free') => call('startMatch', {
         surface, owner, ...(mode === 'daily' ? { mode } : {}),
       }),
-      startDuel: (id, owner) => call('startDuel', { id, owner }),
       submitMatch: (sessionId, inputs, owner) => call('submitMatch', { session_id: sessionId, inputs, owner }),
     });
   }

@@ -239,7 +239,6 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .panel { background: linear-gradient(145deg, #ffffff0d, #00000024), var(--sb-bg); border-color: var(--sb-edge); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 65px #0005, inset 0 1px #fff1; }
 .panel::before { height: 4px; background: var(--led-green); box-shadow: none; }
 .btn-play, .btn-copy { background: var(--ball); color: var(--button-ink); box-shadow: 0 3px 0 #0003; }
-.btn-share { background: var(--ball); color: var(--button-ink); box-shadow: 0 3px 0 #0003; }
 .end-actions { display: grid; gap: 8px; }
 .end-actions > button { width: 100%; margin: 0; }
 .end-actions > .btn-play { min-height: 52px; text-align: left; }
@@ -327,14 +326,13 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
   #streakSignupBtn { flex: 0 0 auto; min-height: 44px; }
   .result-card .ranking-result { padding-block: 8px; }
 }
-.btn-play:active, .btn-copy:active, .btn-share:active { box-shadow: none; transform: translateY(2px); }
-.best, .daily-caption, .ranking-context, .ranking-empty p, .privacy-note { color: var(--muted); }
+.btn-play:active, .btn-copy:active { box-shadow: none; transform: translateY(2px); }
+.best, .daily-caption, .ranking-empty p, .privacy-note { color: var(--muted); }
 .btn-ranking { border-color: var(--sb-edge); color: var(--paper); }
 .ranking-result, .ranking-footer, .icon-close, .empty-court { background: var(--panel-raised); border-color: var(--sb-edge); }
 .ranking-dialog::backdrop { background: var(--menu-backdrop); backdrop-filter: blur(5px); }
 .period-switch, .account-input { background: var(--panel-inset); border-color: var(--sb-edge); }
 .period-switch button[aria-pressed="true"] { color: var(--accent-ink); }
-.mode-filter select { background: var(--panel-raised); border-color: var(--sb-edge); }
 .ranking-table td { border-color: var(--sb-line); }
 .field-label, .empty-court { color: var(--led-green); }
 .rules .dot.dot-ball { background: #d5e965; box-shadow: none; }
@@ -443,7 +441,6 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 #startScreen .lobby-eyebrow { color: #e1e0d2; font: 500 10px var(--font-cond); letter-spacing: 2px; }
 #startScreen .big-title { margin: 12px 0 16px; font: 700 clamp(30px, 8vw, 40px)/1.15 var(--font-display); letter-spacing: -1.5px; color: #fffdf1; text-transform: none; }
 #startScreen .tagline { margin: 0; font-size: 15px; line-height: 1.6; color: #e1e0d2; letter-spacing: 0; }
-#startScreen .challenge-banner { margin: 0 0 20px; background: #0003; }
 .lobby-modes { display: grid; gap: 10px; }
 #startScreen .lobby-modes .btn-play {
   width: 100%; margin: 0; padding: 10px 16px; min-height: 48px; border-radius: 12px;
@@ -454,11 +451,11 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .lobby-bests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto; max-width: 52%; margin-inline-start: auto; padding: 6px 0; border: 1px solid var(--sb-edge); border-radius: 9px; background: var(--panel-inset); }
 #startScreen .best { display: grid; grid-template-rows: 1fr auto; gap: 2px; margin: 0; padding-inline: 6px; color: var(--muted); font-size: 12px; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
 #startScreen .best + .best { border-inline-start: 1px solid var(--sb-edge); }
-#startScreen .lobby-links { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; margin-top: 8px; background: var(--panel-inset); border: 1px solid var(--sb-edge); border-radius: 9px; }
+#startScreen .lobby-links { display: grid; grid-template-columns: repeat(2, 1fr); flex: none; margin-top: 8px; background: var(--panel-inset); border: 1px solid var(--sb-edge); border-radius: 9px; }
 #startScreen .lobby-links button { display: grid; place-items: center; min-height: 44px; padding: 8px; background: none; border: 0; color: var(--ball); cursor: pointer; }
 #startScreen .lobby-links button + button { border-left: 1px solid var(--sb-edge); }
-#startScreen .lobby-links:has(#rankingBtn.hidden) { grid-template-columns: repeat(2, 1fr); }
-#startScreen .lobby-links:has(#rankingBtn.hidden) #friendsBtn { border-left: 0; }
+#startScreen .lobby-links:has(#rankingBtn.hidden) { grid-template-columns: 1fr; }
+#startScreen .lobby-links:has(#rankingBtn.hidden) button + button { border-left: 0; }
 #startScreen .lobby-links button:hover { background: var(--panel-raised); }
 #startScreen .lobby-links svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #startScreen .best b { font-size: 20px; color: #fffdf1; }
@@ -512,35 +509,8 @@ button:focus-visible { outline-color: var(--ball); }
   scrollbar-color: #ffffff60 transparent;
 }
 
-#startScreen:has(.challenge-banner:not(.hidden)) .lobby-hero :is(.big-title, .lobby-eyebrow, .tagline) { display: none; }
-#startScreen:has(.challenge-banner:not(.hidden)) .challenge-banner { margin-top: 22px; }
-
-/* A stadium video board: bold target, LED texture and a brief arrival sweep. */
-#startScreen .challenge-banner {
-  position: relative; isolation: isolate; overflow: hidden;
-  display: block; width: 100%; text-align: left; cursor: pointer;
-  margin: 0 0 16px; padding: 12px;
-  border: 1px solid var(--ball); border-radius: 10px;
-  background: radial-gradient(#dfff0012 .7px, transparent 1px) 0 0 / 4px 4px, #10150e;
-  box-shadow: inset 0 0 24px #dfff000a, 0 0 18px #dfff0012;
-  animation: challenge-arrival 550ms ease-out both;
-}
-.challenge-topline { display: flex; align-items: center; gap: 8px; color: var(--ball); font: 500 10px var(--font-cond); letter-spacing: 1.5px; }
-.challenge-light { width: 6px; height: 6px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 8px #dfff0080; }
-#startScreen .challenge-banner #challengeText { display: block; margin-top: 8px; color: #fffdf1; font: 500 18px/1.25 var(--font-cond); letter-spacing: 0; }
-.challenge-target { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
-.challenge-target strong { color: var(--ball); font: clamp(30px, 8vw, 38px)/1 var(--font-led); overflow-wrap: anywhere; min-width: 0; }
-.challenge-target > span { color: #e1e0d2; font: 500 10px/1.5 var(--font-cond); letter-spacing: 1px; flex-shrink: 0; }
-#startScreen .challenge-banner .challenge-call { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid #dfff0030; color: var(--ball); font: 500 11px var(--font-cond); letter-spacing: 2px; }
-.challenge-banner::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(110deg, transparent 35%, #dfff001a 50%, transparent 65%); transform: translateX(-120%); animation: challenge-sweep 1.6s .2s ease-in-out 2; }
-@keyframes challenge-arrival { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes challenge-sweep { to { transform: translateX(120%); } }
-@media (prefers-reduced-motion: reduce) {
-  #startScreen .challenge-banner, .challenge-banner::after { animation: none; }
-}
-
 /* Compact touch controls, with an explicit action for each kind of match. */
-.btn-play, .btn-share, .btn-copy { min-height: 44px; padding: 10px 16px; font-size: 15px; line-height: 1.25; }
+.btn-play, .btn-copy { min-height: 44px; padding: 10px 16px; font-size: 15px; line-height: 1.25; }
 .enter-court span { font-size: 20px; }
 #startScreen .lobby-hero { margin: 24px 0 20px; }
 #challengeBanner:hover { border-color: #f0ff75; box-shadow: inset 0 0 24px #dfff0012, 0 0 18px #dfff0026; }
@@ -601,16 +571,12 @@ body:has(dialog[open]:not(.match-dialog), #rulesScreen:not(.hidden)) #app > :is(
 }
 
 /* Use a racket for play actions unless the button defines its own icon. */
-button.play-action, #startScreen .challenge-banner .challenge-call { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.play-action::after, .challenge-call::after {
+button.play-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.play-action::after {
   content: ''; display: inline-block; flex: 0 0 22px; width: 22px; height: 22px; background: currentColor;
   --play-action-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(35 16 16)' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='16' cy='11' rx='7' ry='9'/%3E%3Cpath d='M12 4v14m4-16v18m4-16v14M10 8h12M9 13h14m-11 6 4 4 4-4m-4 4v7'/%3E%3Cpath d='M16 25v5' stroke-width='3.8'/%3E%3C/g%3E%3C/svg%3E");
   mask: var(--play-action-icon) center / contain no-repeat;
   -webkit-mask: var(--play-action-icon) center / contain no-repeat;
-}
-#shareBtn::after {
-  flex-basis: 27px; width: 27px; height: 27px;
-  --play-action-icon: url(data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.1%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2025h8c2%200%203-1%204-3l3-7M30%2025h-8c-2%200-3-1-4-3l-2-4M2%2020h6l4-8m18%208h-6l-4-8%22%2F%3E%3Cpath%20d%3D%22m12%2013-1-3a2%202%200%200%201%201-3l3-2a2%202%200%200%201%202%200l3%202a2%202%200%200%201%201%203l-2%204c-.5%201-1.6%201.3-2.6.7L13%2012m1-5%204%203%22%2F%3E%3Cpath%20d%3D%22M2%2028h28%22%2F%3E%3C%2Fsvg%3E);
 }
 .enter-court.play-action::after {
   flex-basis: 32px; width: 32px; height: 30px;

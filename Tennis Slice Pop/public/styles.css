@@ -494,7 +494,6 @@ body::before {
 .panel > .end-kicker,
 .panel > .tagline,
 .panel > .rules,
-.panel > .challenge-banner,
 .panel > .btn-play,
 .panel > .best,
 .panel > .final-score,
@@ -546,18 +545,8 @@ body::before {
 .rules .dot.dot-out { background: var(--led-red); box-shadow: 0 0 6px rgba(255,91,91,0.45); }
 .rules b { color: var(--led-amber); font-family: var(--font-led); font-weight: 400; }
 
-.challenge-banner {
-  background: #06090b;
-  border: 1px solid var(--sb-line);
-  border-left: 3px solid var(--led-amber);
-  border-radius: 8px;
-  padding: 9px 12px;
-  margin: 0 22px 14px;
-  box-shadow: inset 0 0 18px rgba(255,180,61,0.08);
-}
-.challenge-banner p { font-family: var(--font-cond); font-size: 13px; color: var(--led-amber); font-weight: 500; letter-spacing: 0.3px; }
 
-.btn-play, .btn-share {
+.btn-play {
   font-family: var(--font-cond);
   font-weight: 700;
   font-size: 17px;
@@ -570,17 +559,10 @@ body::before {
   width: calc(100% - 44px);
   transition: transform 0.07s, box-shadow 0.07s;
   text-transform: uppercase;
-}
-.btn-play {
   background: linear-gradient(90deg, var(--led-amber), #ffd23f);
   box-shadow: 0 4px 0 rgba(0,0,0,0.45), 0 0 18px rgba(255,180,61,0.4);
 }
-.btn-share {
-  background: linear-gradient(90deg, var(--led-cyan), #6fd8a3);
-  margin-top: 10px;
-  box-shadow: 0 4px 0 rgba(0,0,0,0.45), 0 0 18px rgba(69,224,255,0.4);
-}
-.btn-play:active, .btn-share:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.45), 0 0 14px rgba(255,180,61,0.4); }
+.btn-play:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.45), 0 0 14px rgba(255,180,61,0.4); }
 
 .best { font-family: var(--font-cond); font-size: 11px; letter-spacing: 0.5px; color: rgba(246,255,244,0.5); margin: 12px 22px 18px; }
 .best b { color: var(--led-amber); font-family: var(--font-led); font-weight: 400; }

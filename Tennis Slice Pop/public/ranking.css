@@ -25,9 +25,7 @@ button:disabled { cursor: default; opacity: .45; }
 .period-switch { display: flex; background: var(--panel-inset); padding: 4px; border: 1px solid var(--sb-edge); border-radius: 9px; }
 .period-switch button { flex: 1; padding: 10px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 600 12px var(--font-cond); letter-spacing: 1px; cursor: pointer; }
 .period-switch button[aria-pressed="true"] { background: var(--led-green); color: var(--accent-ink); }
-.mode-filter { display: flex; justify-content: space-between; gap: 12px; align-items: center; color: var(--muted); font-size: 10px; letter-spacing: 1px; }
-.mode-filter select { min-width: 0; padding: 9px; background: var(--panel-raised); color: var(--paper); border: 1px solid var(--sb-edge); border-radius: 6px; font: 13px var(--font-body); }
-.ranking-context { margin: 16px 22px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.ranking-own-position:empty { display: none; }
 .ranking-own-position { margin: 8px 22px 14px; color: var(--paper); font-size: 14px; }
 .ranking-table-wrap { margin: 0 22px; }
 .ranking-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -37,7 +35,7 @@ button:disabled { cursor: default; opacity: .45; }
 .ranking-table td { padding: 13px 3px; border-bottom: 1px solid var(--sb-line); text-align: right; color: var(--led-amber); font: 15px var(--font-led); overflow-wrap: anywhere; }
 .ranking-table td:nth-child(1) { text-align: left; color: var(--muted); font-size: 12px; }
 .ranking-table td:nth-child(2) { text-align: left; color: var(--paper); font: 500 14px var(--font-cond); }
-.ranking-table td:nth-child(4) { color: var(--led-cyan); }
+.ranking-table td:nth-child(4) { color: var(--led-cyan); font: 500 13px var(--font-cond); }
 .ranking-table .ranking-current-player > td {
   color: var(--ball); background: color-mix(in srgb, var(--ball) 13%, transparent);
 }
@@ -93,36 +91,6 @@ button:disabled { cursor: default; opacity: .45; }
 .country-options li { display: flex; align-items: center; gap: 10px; padding: 10px 8px; min-height: 44px; cursor: pointer; border-radius: 4px; }
 .country-options li:hover, .country-options [aria-selected="true"] { background: var(--panel-raised); }
 .country-empty { margin: 6px 0 0; }
-.friends-actions { display: flex; flex-wrap: wrap; gap: 14px; }
-#friendsLinkBox { margin-top: 12px; }
-#friendsInvitePrompt, .friends-sharing { margin-bottom: 16px; }
-.friends-sharing { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; font-size: 14px; }
-.friends-sharing input { margin-top: 3px; accent-color: var(--led-green); }
-.friends-list { list-style: none; padding: 0; }
-.friends-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--sb-edge); }
-.friends-list strong { overflow-wrap: anywhere; }
-.friends-list span { grid-row: 2; color: var(--muted); font-size: 13px; }
-.friends-list button { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.friends-touch { min-height: 44px; cursor: pointer; }
-.friends-actions { align-items: flex-start; }
-.friends-v2-list { list-style: none; padding: 0; }
-.friends-v2-list li { border-bottom: 1px solid var(--sb-line); padding: 8px 0; overflow-wrap: anywhere; }
-.friends-avatar {
-  display: inline-grid; place-items: center; width: 28px; height: 28px; margin-inline-end: 8px;
-  border-radius: 50%; color: var(--ball); background: var(--panel-inset);
-}
-.friends-v2-list summary { display: flex; align-items: center; text-decoration: underline; }
-.friends-v2-list details button { display: block; }
-.friends-invite-section { display: grid; gap: 8px; margin-block: 16px; }
-.friends-code { color: var(--paper); font: 22px var(--font-led); }
-#friendsRetryBtn { margin-inline: 22px; }
-#friendsBtn { position: relative; }
-#friendsDuelIndicator {
-  position: absolute; top: 7px; inset-inline-start: calc(50% + 10px);
-  width: 7px; height: 7px; border-radius: 50%; background: var(--led-amber);
-}
-#friendsTabs { margin-bottom: 12px; }
-#friendsTabs button, #duelRun { min-height: 44px; }
 .account-body .btn-copy { width: 100%; margin-top: 12px; letter-spacing: 1px; }
 .privacy-note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 12px; }
 .account-status { padding: 0 22px; margin-top: 14px; color: var(--led-amber); font-size: 13px; line-height: 1.6; }

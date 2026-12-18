@@ -27,7 +27,6 @@
     logo.removeEventListener('load', revealLogo);
     logo.removeEventListener('error', showQuote);
     intro.removeEventListener('click', leaveQuote);
-    window.removeEventListener?.('slice-pop:challenge-unavailable', finish);
     motion?.removeEventListener?.('change', onMotion);
     intro.removeEventListener('animationend', onFailsafe);
     intro.hidden = true;
@@ -93,8 +92,7 @@
   const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
   const usedChallenge = document.getElementById('usedMatchInviteDialog');
   if (auth?.returned || auth?.recovery || navigation?.type === 'reload' ||
-      usedChallenge?.open || window.TennisSlicePopLobby?.hasIncomingDuel) { finish(); return; }
-  window.addEventListener?.('slice-pop:challenge-unavailable', finish, { once: true });
+      usedChallenge?.open) { finish(); return; }
   content.forEach(node => { node.inert = true; });
   motion?.addEventListener?.('change', onMotion);
   intro.addEventListener('animationend', onFailsafe);

@@ -91,9 +91,6 @@ const State = {
   soundOn: readFeedbackPreference('slice-pop-sound', true),
   musicOn: readFeedbackPreference('slice-pop-music', true),
   hapticsOn: readFeedbackPreference('slice-pop-haptics', false),
-  challengeScore: null,
-  challengeToken: null,
-  challengeActive: false,
   seed: createSeed(),
 };
 let recordOwner = null;
@@ -121,14 +118,6 @@ const maxComboStat = $('maxComboStat');
 const hitsStat = $('hitsStat');
 const bestStat = $('bestStat');
 const bestVal = $('bestVal');
-const challengeBanner = $('challengeBanner');
-const challengeText = $('challengeText');
-const shareBtn = $('shareBtn');
-const shareStatus = $('shareStatus');
-let shareAttempt = 0;
-let shareTimer;
-let shareLink;
-let readyShareUrl;
 const matchActionBtn = $('matchActionBtn');
 const matchDialog = $('matchDialog');
 
@@ -709,8 +698,6 @@ let roundDeadline = 0;
 let rankedRound = null;
 let missionEligible = true;
 let streakEligible = true;
-let challengeReplay = false;
-let legacyChallenge = null;
 
 function syncRankedCourt() {
   const { engine, elapsed } = rankedRound;
@@ -862,11 +849,9 @@ function startRound(options = {}) {
   State.day = State.mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(options.day) &&
     Number.isFinite(Date.parse(options.day)) ? options.day : lisbonDay();
   State.surface = window.TennisSlicePopCourt?.surface || 'clay';
-  if (Number.isSafeInteger(options.challengeScore) && options.challengeScore >= 0) State.challengeScore = options.challengeScore;
-  State.challengeActive = options.challenge === true && State.mode === 'free' && State.challengeScore !== null;
   missionEligible = options.missionEligible !== false;
   streakEligible = options.streakEligible !== false;
-  rankedRound = options.ranked || (State.challengeActive && challengeReplay) ? {
+  rankedRound = options.ranked ? {
     engine: globalThis.TennisSlicePopRankedReplay.create(State.seed), elapsed: 0, inputs: [],
   } : null;
   Music.stop();
@@ -891,11 +876,6 @@ function startRound(options = {}) {
   roundStartedAt = roundNow();
   roundDeadline = roundStartedAt + CONFIG.roundTime * 1000;
   timerBox.classList.remove('warn');
-  shareAttempt++;
-  shareLink = null;
-  readyShareUrl = null;
-  shareBtn.disabled = false;
-  resetShareButton();
   holes.forEach(h => {
     retire(h, false);
     h.cooldownUntil = 0;
@@ -924,8 +904,7 @@ function endRound() {
     mode: State.mode, seed: State.seed, score: State.score, hits: State.hits,
     max_rally: State.maxCombo, gold_hits: State.goldHits, bomb_hits: State.bombHits, duration_ms: duration,
     level: rankForScore(State.score), surface: State.surface, day: State.day, previousBest,
-    friendTarget: State.challengeActive ? State.challengeScore : null, abandoned: false,
-    outs_ignored: State.outsIgnored, match_point_hits: State.matchPointHits,
+    abandoned: false, outs_ignored: State.outsIgnored, match_point_hits: State.matchPointHits,
     ...(missionEligible ? {} : { missionEligible: false }),
     ...(streakEligible ? {} : { streakEligible: false }),
     ...(rankedRound ? { rankedInputs: rankedRound.inputs } : {}),
@@ -934,20 +913,12 @@ function endRound() {
   Sfx.end();
 
   finalScore.textContent = State.score;
-  const opponent = $('resultOpponent');
-  opponent.classList.toggle('hidden', run.friendTarget === null);
-  opponent.textContent = run.friendTarget === null ? '' : t('duelOpponentScore', {
-    points: new Intl.NumberFormat(window.TennisSlicePopI18n.language).format(run.friendTarget),
-  });
   maxComboStat.textContent = State.maxCombo;
   hitsStat.textContent = State.hits;
   bestStat.textContent = result.personalBest ?? '–';
   refreshProgress();
   rankLabel.textContent = t('level', { name: run.level });
-  const outcome = run.friendTarget === null ? 'gameOver'
-    : run.score > run.friendTarget ? 'challengeWon'
-    : run.score < run.friendTarget ? 'challengeLost' : 'challengeTied';
-  $('endKicker').textContent = t(outcome);
+  $('endKicker').textContent = t('gameOver');
   const { key, n, ...values } = result.feedback;
   $('resultFeedback').textContent = n === undefined ? t(key, values) : tn(key, n, values);
   $('resultMission').textContent = result.missionJustCompleted ? t('missionCompleted') : '';
@@ -973,201 +944,6 @@ function refreshProgress() {
 function rankForScore(s) {
   const r = [...RANKS].reverse().find(x => s >= x.min) || RANKS[0];
   return r.label || t('rookie');
-}
-
-// ---------- Partilha / desafio ----------
-async function buildShareUrl(onProgress) {
-  if (navigator.onLine === false) throw new LocalisedError('modeNeedsConnection');
-  const url = new URL(location.pathname, location.href);
-  if (window.TennisSlicePopLobby?.createResultChallenge) {
-    const id = await window.TennisSlicePopLobby.createResultChallenge(onProgress);
-    url.searchParams.set('challenge', id);
-    return url.toString();
-  }
-  onProgress('duelCreatingLink');
-  const invite = await window.TennisSlicePopRankingAdapter?.matchChallenge?.({
-    action: rankedRound ? 'create_replay' : 'create', points: State.score, ball_seed: State.seed,
-  });
-  if (!invite?.token) throw new Error('Challenge unavailable');
-  url.searchParams.set('challenge', invite.token);
-  return url.toString();
-}
-async function shareChallenge() {
-  if (State.phase !== 'end' || shareBtn.disabled) return;
-  shareBtn.disabled = true;
-  const attempt = ++shareAttempt;
-  try { await copyChallenge(attempt); }
-  finally { if (attempt === shareAttempt) shareBtn.disabled = false; }
-}
-
-async function copyChallenge(attempt) {
-  resetShareButton();
-  if (readyShareUrl) {
-    // A cached link can be copied immediately within the new tap.
-    finishShareCopy(attempt, await copyShareUrl(readyShareUrl));
-    return;
-  }
-  const pending = shareLink ??= buildShareUrl(key => {
-    if (attempt === shareAttempt) setShareStatus(key);
-  });
-  let written;
-  if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
-    // Keep the clipboard write inside the tap, even if the server responds later.
-    const text = pending.then(url => new Blob([url], { type: 'text/plain' }));
-    text.catch(() => {}); // The Clipboard API can decline before reading the value.
-    try {
-      written = navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => true, () => false);
-    } catch (_) { /* Use writeText or the selection fallback when needed. */ }
-  }
-  let url;
-  try { url = await pending; }
-  catch (error) {
-    if (shareLink === pending) shareLink = null;
-    if (attempt === shareAttempt) {
-      setShareStatus(error.key || 'matchInviteUnavailable');
-      $('shareVerifiedPlay').classList.toggle('hidden', error.key !== 'duelNoSource');
-    }
-    return;
-  }
-  if (attempt !== shareAttempt) return;
-  readyShareUrl = url;
-  const copied = written ? await written : false;
-  if (attempt !== shareAttempt) return;
-  finishShareCopy(attempt, copied || await copyShareUrl(url));
-}
-
-async function copyShareUrl(url) {
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(url);
-      return true;
-    } catch (_) { /* The browser may still support direct copy from a selection. */ }
-  }
-  return copyFromSelection(url);
-}
-
-function finishShareCopy(attempt, copied) {
-  if (attempt !== shareAttempt) return;
-  setShareLabel(copied ? 'copied' : 'friendsCopy');
-  setShareStatus(copied ? 'linkCopied' : 'copyChallengeRetry', copied);
-  if (copied) shareTimer = setTimeout(resetShareButton, 2400);
-}
-
-function setShareStatus(key, screenReaderOnly = false) {
-  shareStatus.textContent = t(key);
-  shareStatus.classList.toggle('sr-only', screenReaderOnly);
-  shareStatus.classList.remove('hidden');
-}
-
-function copyFromSelection(url) {
-  if (typeof document.execCommand !== 'function') return false;
-  const focus = document.activeElement;
-  const field = document.createElement('textarea');
-  field.value = url;
-  field.readOnly = true;
-  field.tabIndex = -1;
-  field.className = 'sr-only';
-  document.body.append(field);
-  try {
-    field.focus({ preventScroll: true });
-    field.select();
-    return document.execCommand('copy');
-  } catch (_) {
-    return false;
-  } finally {
-    field.remove();
-    focus?.focus({ preventScroll: true });
-  }
-}
-
-function setShareLabel(key) {
-  shareBtn.dataset.i18n = key;
-  shareBtn.textContent = t(key);
-}
-function resetShareButton() {
-  clearTimeout(shareTimer);
-  setShareLabel('duelCopyResult');
-  shareStatus.textContent = '';
-  shareStatus.classList.add('hidden');
-  $('shareVerifiedPlay').classList.add('hidden');
-}
-
-function showMatchInviteStatus(key) {
-  const status = $('matchInviteStatus');
-  status.dataset.i18n = key;
-  status.textContent = t(key);
-  status.classList.remove('hidden');
-}
-
-function returnFromUsedChallenge() {
-  $('matchInviteStatus').classList.add('hidden');
-  window.dispatchEvent(new Event('slice-pop:challenge-unavailable'));
-  const dialog = $('usedMatchInviteDialog');
-  if (!dialog.open) dialog.showModal();
-}
-
-async function readChallenge() {
-  const params = new URLSearchParams(location.search);
-  const seed = params.get('seed');
-  if (seed !== null && /^\d+$/.test(seed)) {
-    const n = Number(seed);
-    if (Number.isInteger(n) && n >= 0 && n <= 0xFFFFFFFF) {
-      State.seed = n;
-    }
-  }
-  const token = params.get('challenge');
-  if (token === null) return;
-  if (window.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED && window.TennisSlicePopRankingAdapter?.rankedPlayAvailable &&
-      window.TennisSlicePopChallenges?.isId(token)) return;
-  if (window.TennisSlicePopFriendsConfig?.FRIENDS_ENABLED && /^\d+$/.test(token) &&
-      Number.isSafeInteger(Number(token)) && seed !== null && /^\d+$/.test(seed) && Number(seed) <= 0xFFFFFFFF) {
-    legacyChallenge = { score: Number(token), seed: Number(seed) };
-    $('challengeScore').textContent = String(legacyChallenge.score);
-    $('challengeUnverified').classList.remove('hidden');
-    challengeBanner.classList.remove('hidden');
-    return;
-  }
-  if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(token)) {
-    returnFromUsedChallenge();
-    return;
-  }
-  try {
-    const invite = await window.TennisSlicePopRankingAdapter.matchChallenge({ action: 'preview', token_id: token });
-    if (!invite) { returnFromUsedChallenge(); return; }
-    State.challengeToken = token;
-    State.challengeScore = invite.score;
-    challengeBanner.classList.remove('hidden');
-    challengeText.textContent = t('friendChallenge');
-    $('challengeScore').textContent = String(invite.score);
-  } catch (_) { showMatchInviteStatus('matchInviteUnavailable'); }
-}
-
-async function claimChallenge() {
-  if (!legacyChallenge && !State.challengeToken) return null;
-  if (navigator.onLine === false) { showMatchInviteStatus('modeNeedsConnection'); return null; }
-  if (legacyChallenge) {
-    const { score, seed } = legacyChallenge;
-    legacyChallenge = null;
-    State.challengeScore = score;
-    challengeReplay = false;
-    challengeBanner.classList.add('hidden');
-    return seed;
-  }
-  try {
-    const invite = await window.TennisSlicePopRankingAdapter.matchChallenge({
-      action: 'claim', token_id: State.challengeToken,
-    });
-    State.challengeToken = null;
-    challengeBanner.classList.add('hidden');
-    if (!invite) { returnFromUsedChallenge(); return null; }
-    $('matchInviteStatus').classList.add('hidden');
-    State.challengeScore = invite.score;
-    challengeReplay = invite.replay_rules === true;
-    return invite.seed;
-  } catch (_) {
-    showMatchInviteStatus('matchInviteUnavailable');
-    return null;
-  }
 }
 
 // ---------- Som toggle ----------
@@ -1207,15 +983,10 @@ function bindEvents() {
     if (window.TennisSlicePopLobby) window.TennisSlicePopLobby.play();
     else startRound({ seed: createSeed() });
   });
-  $('challengeBanner').addEventListener('click', () => {
-    if (window.TennisSlicePopLobby) window.TennisSlicePopLobby.challenge();
-  });
   $('replayBtn').addEventListener('click', () => {
     if (window.TennisSlicePopLobby) window.TennisSlicePopLobby.replay();
     else startRound({ seed: createSeed() });
   });
-  shareBtn.addEventListener('click', shareChallenge);
-  $('shareVerifiedPlay').addEventListener('click', () => window.TennisSlicePopLobby?.playVerified());
   matchActionBtn.addEventListener('click', useMatchAction);
   $('matchResumeBtn').addEventListener('click', dismissMatchDialog);
   $('matchAbandonBtn').addEventListener('click', abandonRound);
@@ -1267,7 +1038,17 @@ function init() {
   bindEvents();
   resizeFx();
   requestAnimationFrame(fxLoop);
-  readChallenge();
+  const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  if (url.searchParams.has('challenge') || url.searchParams.has('invite') || fragment.has('invite')) {
+    for (const key of ['challenge', 'invite', 'seed']) url.searchParams.delete(key);
+    if (fragment.has('invite')) {
+      fragment.delete('invite');
+      url.hash = fragment.toString();
+    }
+    window.history?.replaceState(window.history.state, '', url.href);
+    $('usedMatchInviteDialog').showModal();
+  }
   refreshProgress();
   updateHUD();
 }
@@ -1296,10 +1077,6 @@ window.TennisSlicePopGame = Object.freeze({
     prepareAudio(); Music.sync();
   },
   createSeed,
-  claimChallenge,
-  get challenge() {
-    return legacyChallenge !== null || State.challengeToken !== null;
-  },
   get phase() { return State.phase; },
   get seed() { return State.seed; },
 });
