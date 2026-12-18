@@ -149,31 +149,31 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .surface-picker-label { margin-bottom: 10px; color: #d3dfe9; text-shadow: 0 1px 5px #071322; font: 500 13px/1.35 var(--font-cond); }
 .surface-picker-label.is-chosen { visibility: hidden; }
 .surface-options {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
   width: min(calc(100% - 12px), 480px); margin-inline: auto;
 }
-.surface-options:has(button[hidden]) { grid-template-columns: minmax(0, 154px); justify-content: center; }
 .surface-options button[hidden] { display: none; }
 .court-picker-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .court-picker-top h2 { font: 600 18px var(--font-display); color: var(--paper); }
 .ranking-courts button { display: grid; gap: 3px; justify-items: center; }
 .ranking-courts small { font-size: 11px; }
 .surface-options button {
-  display: flex; flex-direction: column; align-items: flex-start; min-width: 0;
-  padding: 9px; border: 1px solid #f8efdc30; border-radius: 9px;
+  display: grid; grid-template-columns: clamp(62px, 26%, 112px) minmax(0, 1fr);
+  grid-template-rows: auto auto; column-gap: 13px; align-content: center; min-width: 0;
+  min-height: clamp(54px, 13svh, 76px); padding: 7px 12px; border: 1px solid #f8efdc30; border-radius: 9px;
   background: #102b40a8; color: var(--paper); text-align: left; cursor: pointer;
   transition: border-color .15s, background .15s;
 }
 .surface-options button[aria-pressed="true"] { border-color: var(--led-green); background: #153c557a; box-shadow: inset 0 -2px var(--led-green); }
-.surface-options button > span:not(.surface-swatch) { margin-top: 9px; font: 500 14px var(--font-cond); }
-.surface-options small { margin-top: 2px; font: 8px var(--font-led); letter-spacing: .5px; color: var(--muted); }
-.surface-swatch { position: relative; display: block; width: 100%; height: 23px; border-radius: 3px; overflow: hidden; }
+.surface-options button > span:not(.surface-swatch) { font: 500 16px var(--font-cond); }
+.surface-options small { font: 10px var(--font-led); letter-spacing: .5px; color: var(--muted); }
+.surface-swatch { grid-row: span 2; align-self: center; position: relative; display: block; width: 100%; height: 28px; border-radius: 3px; overflow: hidden; }
 .swatch-clay { background: linear-gradient(120deg, #cf7b4f, #ab4c31); }
 .swatch-hard { background: linear-gradient(120deg, #3a86a4, #205a7d); }
 .swatch-grass { background: repeating-linear-gradient(90deg, #527b43 0 16px, #416d38 16px 32px); }
 .surface-swatch::before { content: ''; position: absolute; inset: 5px 16%; border: 1px solid #fff7dfbd; }
 .surface-swatch::after { content: ''; position: absolute; top: 50%; left: 16%; width: 68%; height: 1px; background: #fff7dfbd; }
-.enter-court { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; letter-spacing: 1.5px; }
+.enter-court { display: flex; align-items: center; justify-content: space-between; width: min(calc(100% - 12px), 480px); margin: 12px auto 0; letter-spacing: 1.5px; }
 .enter-court span { font-size: 23px; font-weight: 400; }
 .enter-court[hidden] { display: none; }
 .back-navigation { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; text-transform: uppercase; }
@@ -389,7 +389,7 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
 .menu-action svg { width: 23px; height: 23px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .daily-challenges-content { padding: 0 22px 18px; }
 .daily-challenges-content > .btn-play { width: 100%; margin: 0; }
-#rulesBtn.court-rules { display: block; min-height: 44px; margin: 0; padding: 7px 0; color: var(--ball); text-decoration: underline; text-underline-offset: .2em; }
+#rulesBtn.court-rules { display: block; width: fit-content; min-height: 44px; margin: 0 auto; padding: 7px 12px; color: var(--ball); text-decoration: underline; text-underline-offset: .2em; }
 #startScreen .daily-caption { margin: 0 0 4px; padding-inline: 3px; color: #e1e0d2; font-size: 12px; }
 .lobby-bests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto; margin-inline-start: auto; padding: 4px 0; border: 1px solid var(--sb-edge); border-radius: 9px; background: var(--panel-inset); }
 #startScreen .best { display: grid; grid-template-rows: 1fr auto; gap: 2px; margin: 0; padding-inline: 6px; color: var(--muted); font-size: 12px; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
@@ -596,4 +596,9 @@ button.play-action { display: flex; align-items: center; justify-content: space-
 }
 @media (orientation: landscape) and (max-height: 450px) {
   #startScreen .court-lobby { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  .court-picker-top { margin-bottom: 0; }
+  .surface-picker-label.is-chosen { display: none; }
+  .surface-options { gap: 4px; }
+  .surface-options button { min-height: 44px; padding-block: 4px; }
+  .enter-court { margin-top: 6px; }
 }
