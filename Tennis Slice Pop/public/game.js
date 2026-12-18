@@ -929,9 +929,9 @@ function endRound() {
 }
 
 function refreshProgress() {
-  const { mission, completed, streak, monthlyBest, personalBest } = progress.status(undefined, recordOwner);
+  const { mission, completed, streak, dailyBest, personalBest } = progress.status(undefined, recordOwner);
   const canPlayDaily = window.TennisSlicePopLobby?.canPlayDaily;
-  $('monthlyBestVal').textContent = monthlyBest ?? '–';
+  $('dailyBestVal').textContent = dailyBest ?? '–';
   bestVal.textContent = personalBest ?? '–';
   $('lobbyMissionTitle').textContent = t(canPlayDaily && completed ? 'missionDone' : 'missionToday');
   $('lobbyMission').textContent = t(mission);

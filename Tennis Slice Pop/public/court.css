@@ -370,25 +370,27 @@ body:has(#courtSelectScreen:not(.hidden), #startScreen:not(.hidden)) #app > :not
   .surface-options button { transition: none; }
 }
 
-.court-menu { min-width: 0; }
-.lobby-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.lobby-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.lobby-modes .daily-caption { grid-column: 1 / -1; text-shadow: 0 1px 5px #071322, 0 1px 12px #071322; }
+#startScreen, #courtSelectScreen { --entry-bottom: max(12px, env(safe-area-inset-bottom)); overflow: hidden; overscroll-behavior: none; }
+#courtSelectScreen .court-lobby { align-content: center; }
+#startScreen .court-lobby { min-height: 0; align-content: start; gap: clamp(12px, 3.5svh, 28px); }
+#startScreen .court-wordmark { font-size: clamp(30px, min(15vw, 9.5svh), 76px); }
+#startScreen .court-heading { margin-top: 9px; font-size: clamp(17px, 3.5svh, 22px); }
+#startScreen .court-intro-copy { line-height: 1.4; }
+.court-menu { min-width: 0; display: grid; gap: 8px; }
+.lobby-modes { display: grid; grid-template-columns: 1fr; gap: 8px; }
 #startScreen .lobby-modes .btn-play {
-  width: 100%; margin: 0; padding: 10px 16px; min-height: 48px; border-radius: 12px;
+  width: 100%; margin: 0; padding: 8px 14px; min-height: 44px; border-radius: 12px;
   font-size: clamp(12px, 2.7vw, 15px); line-height: 1.2; letter-spacing: 1px; box-shadow: 0 5px 20px #0002;
 }
+.menu-action { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.menu-action svg { width: 23px; height: 23px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.daily-challenges-content { padding: 0 22px 18px; }
+.daily-challenges-content > .btn-play { width: 100%; margin: 0; }
+#rulesBtn.court-rules { display: block; min-height: 44px; margin: 0; padding: 7px 0; color: var(--ball); text-decoration: underline; text-underline-offset: .2em; }
 #startScreen .daily-caption { margin: 0 0 4px; padding-inline: 3px; color: #e1e0d2; font-size: 12px; }
 .lobby-bests { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto; margin-inline-start: auto; padding: 4px 0; border: 1px solid var(--sb-edge); border-radius: 9px; background: var(--panel-inset); }
 #startScreen .best { display: grid; grid-template-rows: 1fr auto; gap: 2px; margin: 0; padding-inline: 6px; color: var(--muted); font-size: 12px; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
 #startScreen .best + .best { border-inline-start: 1px solid var(--sb-edge); }
-#startScreen .lobby-links { display: grid; grid-template-columns: repeat(2, 1fr); flex: none; margin-top: 0; background: #102b408c; border: 1px solid var(--sb-edge); border-radius: 9px; }
-#startScreen .lobby-links button { display: grid; place-items: center; min-height: 44px; padding: 8px; background: none; border: 0; color: var(--ball); cursor: pointer; }
-#startScreen .lobby-links button + button { border-left: 1px solid var(--sb-edge); }
-#startScreen .lobby-links:has(#rankingBtn.hidden) { grid-template-columns: 1fr; }
-#startScreen .lobby-links:has(#rankingBtn.hidden) button + button { border-left: 0; }
-#startScreen .lobby-links button:hover { background: var(--panel-raised); }
-#startScreen .lobby-links svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #startScreen .best b { font-size: 20px; color: #fffdf1; }
 .rules-title { color: var(--paper); text-shadow: none; }
 .rule-desc { color: var(--muted); }
@@ -526,7 +528,6 @@ button.play-action { display: flex; align-items: center; justify-content: space-
 @media (max-height: 740px) {
   #startScreen .lobby-modes { gap: 8px; }
   #startScreen .daily-caption { line-height: 1.4; }
-  #startScreen .lobby-links { margin-top: 4px; }
   .about-creator-logo { width: 120px; height: 120px; margin-bottom: 10px; }
 }
 @media (max-height: 600px) {
@@ -584,4 +585,12 @@ button.play-action { display: flex; align-items: center; justify-content: space-
   .lobby-modes { gap: 6px; }
   #startScreen .lobby-modes .btn-play { padding-inline: 9px; gap: 5px; }
   #startScreen .lobby-modes .play-action::after { flex-basis: 18px; width: 18px; height: 18px; }
+}
+@media (max-height: 570px) {
+  #startScreen .court-wordmark { font-size: clamp(30px, min(12vw, 8svh), 44px); }
+  #startScreen .court-lobby { gap: 12px; }
+  #startScreen .court-wordmark .brand-tennis { margin-bottom: 5px; }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  #startScreen .court-lobby { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
 }

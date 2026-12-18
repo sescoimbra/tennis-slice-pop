@@ -52,6 +52,7 @@
       day, mission: mission.key, mode: mission.mode || 'free', surface: mission.surface,
       completed: Boolean(read('mission:' + day)), streak,
       personalBest: personalBest(owner),
+      dailyBest: readRecord(owner, 'daily-best:' + day),
       monthlyBest: readRecord(owner, 'monthly-best:' + day.slice(0, 7)),
     };
   }
@@ -94,6 +95,9 @@
     if (owner) {
       const previousBest = personalBest(owner);
       if (previousBest === null || run.score > previousBest) write(recordKey(owner, 'personal-best'), run.score);
+      const dailyKey = 'daily-best:' + run.day;
+      const previousDaily = readRecord(owner, dailyKey);
+      if (previousDaily === null || run.score > previousDaily) write(recordKey(owner, dailyKey), run.score);
       const monthlyKey = 'monthly-best:' + run.day.slice(0, 7);
       const previousMonthly = readRecord(owner, monthlyKey);
       if (previousMonthly === null || run.score > previousMonthly) write(recordKey(owner, monthlyKey), run.score);

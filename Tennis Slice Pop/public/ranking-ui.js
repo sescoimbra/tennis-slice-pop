@@ -67,8 +67,7 @@
     el('accountBtn').title = accountLabel;
     el('accountBtn').disabled = checkingSession;
     renderPlayAvailability();
-    el('rankingBtn').classList.toggle('hidden', !profileComplete());
-    el('rankingBtn').disabled = checkingSession || !profileComplete();
+    el('rankingBtn').disabled = checkingSession;
     el('lobbyBests').classList.toggle('hidden', !player);
     window.TennisSlicePopGame.setRecordOwner?.(player?.id ?? null);
     el('accountMenuLabel').textContent = menuLabel;
@@ -505,7 +504,8 @@
       }
     },
   });
-  el('rankingBtn').addEventListener('click', () => { if (profileComplete()) showRankings(true); });
+  el('rankingBtn').addEventListener('click', () => showRankings(true));
+  el('dailyChallengesBtn').addEventListener('click', () => openDialog('dailyChallengesDialog'));
   el('accountBtn').addEventListener('click', () => showAccount());
   el('accountBackBtn').addEventListener('click', backFromAccount);
   el('dailyPlayBtn').addEventListener('click', () => {
