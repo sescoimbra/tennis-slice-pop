@@ -15,6 +15,7 @@ const CONFIG = {
   roundTime: 60,
   challengesPerRound: 3,
   frenzyStart: 10,
+  matchPointCalloutMs: 1800,
   spawnMin: 620,
   spawnMinFrenzy: 320,
   spawnMax: 1250,
@@ -118,6 +119,7 @@ const maxComboStat = $('maxComboStat');
 const hitsStat = $('hitsStat');
 const bestStat = $('bestStat');
 const bestVal = $('bestVal');
+const matchPointCallout = $('matchPointCallout');
 const matchActionBtn = $('matchActionBtn');
 const matchDialog = $('matchDialog');
 
@@ -125,6 +127,7 @@ const matchDialog = $('matchDialog');
 const Sfx = {
   ctx: null,
   master: null,
+  outVoice: null,
   init() {
     if (this.ctx) return;
     try {
@@ -153,15 +156,45 @@ const Sfx = {
   },
   hit() { this.tone(420, .045, 'sine', .055, 260); },
   ace() { this.hit(); },
-  out() { this.tone(140, .065, 'sine', .065, 95); },
+  out() {
+    if (!State.soundOn || document.hidden) return;
+    const speaker = window.speechSynthesis;
+    const Utterance = window.SpeechSynthesisUtterance;
+    if (!speaker || !Utterance) { this.tone(140, .065, 'sine', .065, 95); return; }
+    this.stopOutVoice();
+    const call = new Utterance('Out!');
+    call.lang = 'en-GB';
+    call.rate = 1.15;
+    call.pitch = .8;
+    const voices = speaker.getVoices();
+    const english = voice => voice.localService && /^en(?:-|$)/i.test(voice.lang);
+    const voice = voices.find(voice => english(voice) && voice.lang === 'en-GB') ?? voices.find(english);
+    if (voice) call.voice = voice;
+    this.outVoice = call;
+    const finished = () => {
+      if (this.outVoice === call) this.outVoice = null;
+    };
+    call.onend = finished;
+    call.onerror = event => {
+      finished();
+      if (event.error !== 'canceled' && event.error !== 'interrupted') this.tone(140, .065, 'sine', .065, 95);
+    };
+    speaker.speak(call);
+  },
+  stopOutVoice() {
+    if (!this.outVoice) return;
+    this.outVoice = null;
+    window.speechSynthesis.cancel();
+  },
   miss() { this.tone(180, .035, 'sine', .025, 120); },
   tick() { this.tone(700, .018, 'sine', .018); },
   end() { this.tone(280, .09, 'sine', .04, 180); },
 };
 
-// An original funk/house groove, decoded once and looped locally. Its bus is independent of the effects.
+// The court ambience loops independently of the in-match sound effects.
 const Music = {
   unlocked: false,
+  introQuoteReady: false,
   buffer: null,
   source: null,
   gain: null,
@@ -170,7 +203,7 @@ const Music = {
     if (this.loading) return this.loading;
     this.loading = (async () => {
       try {
-        const response = await fetch('assets/court-groove.wav');
+        const response = await fetch('assets/hard-court-ambience.wav');
         if (!response.ok) return null;
         this.buffer = await Sfx.ctx.decodeAudioData(await response.arrayBuffer());
         return this.buffer;
@@ -185,7 +218,9 @@ const Music = {
     this.source = null;
   },
   sync() {
-    if (!State.musicOn || !this.unlocked || document.hidden || !$('creatorIntro').hidden || State.phase === 'playing') { this.stop(); return; }
+    const showingAppnoia = !$('creatorIntro').hidden && !this.introQuoteReady;
+    if (!State.musicOn || document.hidden || showingAppnoia || State.phase === 'playing') { this.stop(); return; }
+    if (!this.unlocked && Sfx.ctx?.state !== 'running') return;
     if (this.source || !Sfx.ctx) return;
     if (!this.buffer) {
       if (!this.loading) this.load().then(buffer => { if (buffer) this.sync(); });
@@ -385,7 +420,7 @@ function spawn(hole, type, visualOnly = false) {
   clearRoundTimeout(hole.upTimer);
   hole.upTimer = setRoundTimeout(() => {
     if (hole.active) retire(hole, false);
-  }, upTime);
+  }, upTime * (roundBoost?.lifetimeFactor ?? 1));
 }
 
 function retire(hole, hit) {
@@ -416,7 +451,7 @@ function scheduleNextSpawn() {
   setRoundTimeout(() => {
     doSpawn();
     scheduleNextSpawn();
-  }, globalThis.TennisSlicePopRankedReplay.spawnInterval(delay, State.surface));
+  }, globalThis.TennisSlicePopRankedReplay.spawnInterval(delay * (roundBoost?.spawnFactor ?? 1), State.surface));
 }
 
 function doSpawn() {
@@ -481,7 +516,7 @@ function handleHit(hole, e) {
     sparkAt(cx, cy, '#9c0e17', 14, 6, null);
     flashOut();
     shakeScreen('hard');
-    floatText(cx, cy, 'OUT! -30', '#ff3b3b');
+    floatText(cx, cy, 'OUT', '#ff3b3b');
   } else {
     State.hits++;
     if (State.timeLeft <= CONFIG.frenzyStart) State.matchPointHits++;
@@ -500,11 +535,11 @@ function handleHit(hole, e) {
       sparkAt(cx, cy, '#ffd23f', 28, 7, null);
       sparkAt(cx, cy, '#fff', 12, 5, null);
       addTime(CONFIG.goldTimeBonus);
-      floatText(cx, cy, `+${gained}`, '#ffd23f');
+      floatText(cx, cy, `+${gained}`, '#ffd23f', 1.4);
     } else {
       Sfx.hit();
       sparkAt(cx, cy, 'rgba(214,255,46,0.9)', 18, 5, '#d6ff2e');
-      floatText(cx, cy, `+${gained}`, '#d6ff2e');
+      floatText(cx, cy, `+${gained}`, '#d6ff2e', 1.4);
     }
     bumpCombo();
   }
@@ -586,9 +621,9 @@ function sparkAt(clientX, clientY, color, count, size, coreColor) {
   }
 }
 const floats = [];
-function floatText(clientX, clientY, text, color) {
+function floatText(clientX, clientY, text, color, duration = .9) {
   const boardRect = board.getBoundingClientRect();
-  floats.push({ x: clientX - boardRect.left, y: clientY - boardRect.top, text, color, life: 0.9, max: 0.9 });
+  floats.push({ x: clientX - boardRect.left, y: clientY - boardRect.top, text, color, life: duration });
 }
 
 let lastFrame = performance.now();
@@ -629,10 +664,10 @@ function fxLoop(now) {
   fxCtx.textAlign = 'center';
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i];
-    if (!reducedMotion()) f.y -= 60 * dt;
+    if (!reducedMotion()) f.y = Math.max(24, f.y - 60 * dt);
     f.life -= dt;
     if (f.life <= 0) { floats.splice(i, 1); continue; }
-    const a = f.life / f.max;
+    const a = Math.min(1, f.life / .9);
     fxCtx.globalAlpha = a;
     fxCtx.font = '900 22px "Unbounded", sans-serif';
     fxCtx.lineWidth = 4;
@@ -696,6 +731,11 @@ let timerInterval = null;
 let roundStartedAt = 0;
 let roundDeadline = 0;
 let rankedRound = null;
+let dailyPractice = false;
+let recordEligible = true;
+let matchPointShown = false;
+let roundBoost = null;
+let lastResult = null;
 let missionEligible = true;
 let streakEligible = true;
 
@@ -733,6 +773,12 @@ function syncRoundClock() {
     State.timeLeft = Math.max(0, (roundDeadline - roundNow()) / 1000);
   }
   if (State.timeLeft === 0) { endRound(); return false; }
+  if (!matchPointShown && State.timeLeft <= CONFIG.frenzyStart) {
+    matchPointShown = true;
+    matchPointCallout.style.setProperty('--callout-duration', CONFIG.matchPointCalloutMs + 'ms');
+    matchPointCallout.hidden = false;
+    setRoundTimeout(() => { matchPointCallout.hidden = true; }, CONFIG.matchPointCalloutMs);
+  }
   return true;
 }
 function startTimer() {
@@ -822,6 +868,7 @@ function stopRound(phase) {
   });
   timerBox.classList.remove('warn');
   feverOverlay.style.opacity = 0;
+  matchPointCallout.hidden = true;
   Music.sync();
 }
 
@@ -835,9 +882,12 @@ function abandonRound() {
 }
 
 // ---------- Round ----------
-function startRound(options = {}) {
+function startRound(options = {}, boost = null) {
   if (State.phase === 'playing') return false;
-  if (options.mode === 'daily' && !window.TennisSlicePopLobby?.canPlayDaily) return false;
+  if (options.mode === 'daily' && !options.practice && !window.TennisSlicePopLobby?.canPlayDaily) return false;
+  if (options.boost && (boost?.id !== options.boost || options.ranked || options.mode === 'daily')) return false;
+  roundBoost = boost ? { ...progress.boosts[boost.id], ...boost } : null;
+  lastResult = null;
   roundRecordOwner = recordOwner;
   if (options.seed !== undefined) {
     if (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > 0xFFFFFFFF) {
@@ -846,12 +896,16 @@ function startRound(options = {}) {
     State.seed = options.seed;
   }
   State.mode = options.mode === 'daily' ? 'daily' : 'free';
+  dailyPractice = State.mode === 'daily' && options.practice === true;
+  recordEligible = !dailyPractice && !options.guest;
+  matchPointShown = false;
+  matchPointCallout.hidden = true;
   State.day = State.mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(options.day) &&
     Number.isFinite(Date.parse(options.day)) ? options.day : lisbonDay();
   State.surface = window.TennisSlicePopCourt?.surface || 'clay';
   missionEligible = options.missionEligible !== false;
   streakEligible = options.streakEligible !== false;
-  rankedRound = options.ranked ? {
+  rankedRound = options.ranked && !dailyPractice ? {
     engine: globalThis.TennisSlicePopRankedReplay.create(State.seed, State.surface), elapsed: 0, inputs: [],
   } : null;
   Music.stop();
@@ -870,11 +924,11 @@ function startRound(options = {}) {
   State.bombHits = 0;
   State.outsIgnored = 0;
   State.matchPointHits = 0;
-  State.timeLeft = CONFIG.roundTime;
+  State.timeLeft = CONFIG.roundTime + (roundBoost?.extraSeconds ?? 0);
   challengesLeft = CONFIG.challengesPerRound;
   pausedDuration = 0;
   roundStartedAt = roundNow();
-  roundDeadline = roundStartedAt + CONFIG.roundTime * 1000;
+  roundDeadline = roundStartedAt + State.timeLeft * 1000;
   timerBox.classList.remove('warn');
   holes.forEach(h => {
     retire(h, false);
@@ -905,11 +959,14 @@ function endRound() {
     max_rally: State.maxCombo, gold_hits: State.goldHits, bomb_hits: State.bombHits, duration_ms: duration,
     level: rankForScore(State.score), surface: State.surface, day: State.day, previousBest,
     abandoned: false, outs_ignored: State.outsIgnored, match_point_hits: State.matchPointHits,
+    ...(roundBoost ? { boosted: true, boostId: roundBoost.id, boostExpiresAt: roundBoost.expiresAt } : {}),
+    ...(recordEligible ? {} : { recordEligible: false }),
     ...(missionEligible ? {} : { missionEligible: false }),
     ...(streakEligible ? {} : { streakEligible: false }),
     ...(rankedRound ? { rankedInputs: rankedRound.inputs } : {}),
   });
   const result = progress.complete(run, RANKS, owner);
+  lastResult = run;
   Sfx.end();
 
   finalScore.textContent = State.score;
@@ -921,7 +978,14 @@ function endRound() {
   $('endKicker').textContent = t('gameOver');
   const { key, n, ...values } = result.feedback;
   $('resultFeedback').textContent = n === undefined ? t(key, values) : tn(key, n, values);
-  $('resultMission').textContent = result.missionJustCompleted ? t('missionCompleted') : '';
+  $('resultMission').textContent = '';
+  Promise.resolve(progress.recordObjectives(run, owner)).then(earned => {
+    if (earned && lastResult === run && owner === recordOwner) {
+      $('resultMission').textContent = tn('objectiveEarned', earned);
+    }
+  }).catch(() => {
+    if (lastResult === run && owner === recordOwner) $('resultMission').textContent = t('genericError');
+  });
   $('resultStreak').textContent = result.streak ? tn('progressStreak', result.streak) : '';
   endScreen.classList.remove('hidden');
   if (hadOpenDialog) $('replayBtn').focus({ preventScroll: true });
@@ -929,15 +993,9 @@ function endRound() {
 }
 
 function refreshProgress() {
-  const { mission, completed, streak, dailyBest, personalBest } = progress.status(undefined, recordOwner);
-  const canPlayDaily = window.TennisSlicePopLobby?.canPlayDaily;
+  const { streak, dailyBest, personalBest } = progress.status(undefined, recordOwner);
   $('dailyBestVal').textContent = dailyBest ?? '–';
   bestVal.textContent = personalBest ?? '–';
-  $('lobbyMissionTitle').textContent = t(canPlayDaily && completed ? 'missionDone' : 'missionToday');
-  $('lobbyMission').textContent = t(mission);
-  $('lobbyMissionAction').textContent = t(canPlayDaily
-    ? (completed ? 'playAgain' : 'playMission') : 'missionGuestAction');
-  $('lobbyMissionBtn').classList.toggle('mission-card-completed', Boolean(canPlayDaily && completed));
   $('lobbyStreak').textContent = streak ? tn('progressStreak', streak) : '';
 }
 
@@ -949,6 +1007,7 @@ function rankForScore(s) {
 // ---------- Som toggle ----------
 function toggleSound() {
   State.soundOn = !State.soundOn;
+  if (!State.soundOn) Sfx.stopOutVoice();
   if (Sfx.master) Sfx.master.gain.setTargetAtTime(State.soundOn ? 1 : 0, Sfx.ctx.currentTime, 0.005);
   saveFeedbackPreference('slice-pop-sound', State.soundOn);
   if (State.soundOn) { Sfx.init(); Sfx.resume(); Sfx.hit(); }
@@ -1012,7 +1071,7 @@ function bindEvents() {
   }, { passive: false });
   window.addEventListener('resize', () => { resizeFx(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) Feedback.reset();
+    if (document.hidden) { Feedback.reset(); Sfx.stopOutVoice(); }
     else refreshProgress();
     if (Sfx.master) Sfx.master.gain.setTargetAtTime(State.soundOn && !document.hidden ? 1 : 0, Sfx.ctx.currentTime, .02);
     Music.sync();
@@ -1027,6 +1086,11 @@ function bindEvents() {
   document.addEventListener('pointerdown', unlockAudio, { capture: true });
   document.addEventListener('keydown', unlockAudio, { capture: true });
   document.addEventListener('click', unlockAudio, { capture: true });
+  window.addEventListener('slice-pop:intro-quote', () => {
+    Music.introQuoteReady = true;
+    if (State.musicOn && !document.hidden) Sfx.init();
+    Music.sync();
+  });
   window.addEventListener('slice-pop:intro-finished', () => Music.sync());
   window.addEventListener('slice-pop:language-changed', refreshProgress);
 }
@@ -1054,7 +1118,12 @@ function init() {
 }
 
 window.TennisSlicePopGame = Object.freeze({
-  start: startRound,
+  start(options) {
+    if (!options?.boost) return startRound(options);
+    const owner = recordOwner;
+    return progress.startBoost(owner, options.boost, boost =>
+      owner === recordOwner && startRound(options, boost));
+  },
   toggleSound,
   toggleHaptics,
   toggleMusic,

@@ -20,7 +20,6 @@
       button.setAttribute('aria-pressed', String(button.dataset.surfaceOption === pending));
     }
     document.getElementById('enterCourtBtn').hidden = !pending;
-    document.getElementById('courtDifficultyHint').classList.toggle('is-chosen', Boolean(pending));
   }
   function select(surface) {
     if (!Object.hasOwn(surfaces, surface)) return false;

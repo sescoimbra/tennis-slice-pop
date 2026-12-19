@@ -1,17 +1,27 @@
-:root {
+.board {
   --surface-texture: url("assets/court-hard.jpg");
   --surface-wear: url("assets/wear-hard.png");
   --surface-wear-blend: soft-light;
   --surface-wear-strength: .62;
-}
-
-.board {
   background-position: center;
   background-size: auto, auto, cover, auto;
   background-repeat: no-repeat;
+  isolation: isolate;
 }
 
-.board { isolation: isolate; }
+:root[data-surface="clay"] .board {
+  --surface-texture: url("assets/court-clay.jpg");
+  --surface-wear: url("assets/wear-clay.png");
+  --surface-wear-blend: normal;
+  --surface-wear-strength: 1;
+}
+
+:root[data-surface="grass"] .board {
+  --surface-texture: url("assets/court-grass.jpg");
+  --surface-wear: url("assets/wear-grass.png");
+  --surface-wear-blend: multiply;
+  --surface-wear-strength: .48;
+}
 .court-wear { position: absolute; inset: 0; pointer-events: none; }
 .court-mark {
   position: absolute;

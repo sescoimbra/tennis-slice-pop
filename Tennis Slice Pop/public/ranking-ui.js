@@ -1,12 +1,13 @@
 (function () {
   'use strict';
   const i18n = window.TennisSlicePopI18n;
-  const { t, LocalisedError } = i18n;
+  const { t, tn, LocalisedError } = i18n;
   const core = window.TennisSlicePopRanking;
   const client = core.createClient(window.TennisSlicePopRankingAdapter);
   const leaderboardLimit = 20;
   const el = id => document.getElementById(id);
   const profile = window.TennisSlicePopProfile;
+  const progress = window.TennisSlicePopProgress;
   const countryPicker = profile.createCountryPicker({
     input: el('profileCountry'), list: el('profileCountryOptions'),
     selectedFlag: el('profileCountryFlag'), empty: el('profileCountryEmpty'),
@@ -22,13 +23,18 @@
   const pendingResults = new Map();
   const pendingPrefix = 'slice-pop-ranked-replay:';
   let lastPlay = { mode: 'free', ranked: false };
-  let dailyReady = false;
-  let dailyCaptionKey = 'preparingDaily';
+  let objectivePeriod = 'day';
+  let checkingChallengeEntry = false;
+  const challengeLoginKey = 'slice-pop-challenge-login';
+  const challengeLoginLifetime = 30 * 60_000;
+  let selectedReward = null;
+  let boostExpiryTimer;
+  let resultBoostTimer;
+  let resultBoost;
+  let objectiveNotice = '';
   let starting = false;
   let submissionRequest;
   let boardRequest = 0;
-  let dailyRequest = 0;
-  let displayedDay = '';
   let authMode = 'login';
   let authBusy = false;
   let recoveryMode = false;
@@ -45,6 +51,7 @@
   }
   function openDialog(id) {
     for (const dialog of document.querySelectorAll('.ranking-dialog[open]')) dialog.close();
+    if (id === 'dailyChallengesDialog') el('objectiveRewards').open = false;
     el(id).showModal();
   }
   function closeDialogs() {
@@ -52,6 +59,7 @@
   }
   const canViewResultLeaderboard = () => client.available && online() && profileComplete();
   function renderResultAction() {
+    renderResultBoost();
     const button = el('resultRankingBtn');
     const showLeaderboard = canViewResultLeaderboard();
     button.classList.toggle('hidden', !showLeaderboard);
@@ -67,8 +75,8 @@
     el('accountBtn').title = accountLabel;
     el('accountBtn').disabled = checkingSession;
     renderPlayAvailability();
+    if (el('dailyChallengesDialog').open) renderObjectiveBoard();
     el('rankingBtn').disabled = checkingSession;
-    el('lobbyBests').classList.toggle('hidden', !player);
     window.TennisSlicePopGame.setRecordOwner?.(player?.id ?? null);
     el('accountMenuLabel').textContent = menuLabel;
     el('signInView').classList.toggle('hidden', Boolean(player) || recoveryMode);
@@ -120,11 +128,13 @@
   }
   async function refreshPlayer() {
     const request = ++playerRequest;
+    let verified = false;
     try {
       const result = await client.getPlayer();
       if (request !== playerRequest) return;
       const detailsChanged = Boolean(player) !== Boolean(result) || player?.nationality !== result?.nationality || player?.gender !== result?.gender;
       player = result;
+      verified = true;
       if (detailsChanged) showProfileDetails();
     }
     catch (error) {
@@ -138,55 +148,28 @@
     const authReturn = !handledAuthReturn && (state?.returned || state?.error);
     if (authReturn) {
       handledAuthReturn = true;
+      if (state.returned && !state.error && player && !recoveryMode) {
+        if (readChallengeLogin()) selectedMatch = challengeMatch();
+      }
     }
     renderPlayer();
     submitPending();
     if (recoveryMode || state?.error && authReturn || authReturn && !profileComplete()) {
       showAccount(state?.error || (recoveryMode ? t('confirmNewPassword') : player ? '' : t('loginLinkFailed')));
-    } else if (selectedMatch && profileComplete() && el('accountDialog').open) {
+    } else if (selectedMatch && profileComplete() && (el('accountDialog').open || authReturn && selectedMatch.fromChallenges)) {
       showMatchCourts();
     }
+    return verified;
   }
   function renderPlayAvailability() {
-    const readyProfile = profileComplete();
     el('playBtn').disabled = starting;
     for (const button of document.querySelectorAll('[data-surface-option]')) button.disabled = starting;
     el('menuCourtBackBtn').disabled = starting;
     el('enterCourtBtn').disabled = starting;
-    el('dailyPlayBtn').disabled = starting || checkingSession || (readyProfile && (!dailyReady || !online()));
-    el('lobbyMissionBtn').disabled = starting || checkingSession ||
-      (readyProfile && online() && window.TennisSlicePopProgress.status().mode === 'daily' && !dailyReady);
-    const dailyButton = el('dailyPlayBtn');
-    const dailyLabel = !checkingSession && !player ? 'dailyLoginAction' : 'dailyChallenge';
-    dailyButton.setAttribute('aria-label', t(dailyLabel));
-    el('dailyCaption').classList.toggle('hidden', !checkingSession && !player);
-    const caption = t(dailyCaptionKey);
-    if (el('dailyCaption').textContent !== caption) el('dailyCaption').textContent = caption;
+    const challengeBusy = starting || checkingSession || checkingChallengeEntry;
+    el('lobbyMissionBtn').disabled = challengeBusy;
+    el('courtEntryLoginBtn').disabled = !client.authAvailable || !online();
     el('playBtn').setAttribute('aria-label', t('playFreeLabel'));
-  }
-  async function refreshDaily() {
-    const request = ++dailyRequest;
-    dailyReady = false;
-    if (!online()) {
-      dailyCaptionKey = 'dailyOffline';
-      renderPlayAvailability();
-      return;
-    }
-    dailyCaptionKey = 'preparingDaily';
-    renderPlayAvailability();
-    try {
-      const challenge = client.available && online()
-        ? await client.getDailyChallenge() : await core.practiceChallenge();
-      if (request !== dailyRequest) return;
-      displayedDay = challenge.day;
-      dailyCaptionKey = client.rankedPlayAvailable ? 'dailyRankedCaption' : 'dailyPractice';
-      dailyReady = true;
-      renderPlayAvailability();
-    } catch (error) {
-      if (request !== dailyRequest) return;
-      dailyCaptionKey = 'dailyUnavailable';
-      renderPlayAvailability();
-    }
   }
 
   function emptyBoard(title, text, loading = false) {
@@ -321,19 +304,21 @@
     }
   }
   function showMatchCourts() {
+    if (selectedMatch.fromChallenges) clearChallengeLogin();
     closeDialogs();
-    el('courtModeTitle').dataset.i18n = selectedMatch.mission ? 'missionToday' : selectedMatch.mode === 'daily' ? 'dailyChallenge' : 'freePlay';
+    el('courtModeTitle').dataset.i18n = selectedMatch.boost ? 'boostedPlay' : 'freePlay';
     el('courtModeTitle').textContent = t(el('courtModeTitle').dataset.i18n);
-    window.TennisSlicePopCourt.showCourtSelection(selectedMatch.surface);
+    window.TennisSlicePopCourt.showCourtSelection();
   }
-  function chooseMatch(mode, ranked, surface, mission = false) {
+  function chooseMatch(mode, ranked, { guest = false, boost = null } = {}) {
     if (starting || window.TennisSlicePopGame.phase === 'playing') return;
-    selectedMatch = { mode, ranked, surface, mission };
-    if ((mode === 'daily' || mission) && (!online() || !requirePlayProfile())) {
+    selectedMatch = { mode, ranked, guest, boost, fromChallenges: el('dailyChallengesDialog').open };
+    if (boost && (!online() || !requirePlayProfile())) {
       if (!online()) showAccount(t('modeNeedsConnection'));
       return;
     }
-    if (player && !profileComplete() && online()) { showAccount(); return; }
+    if (boost && availableBoost(player.id) !== boost) { showExpiredBoost(); return; }
+    if (!guest && player && !profileComplete() && online()) { showAccount(); return; }
     showMatchCourts();
   }
   function backFromAccount() {
@@ -342,21 +327,28 @@
       accountFromRanking = false;
       if (profileComplete()) { showRankings(); return; }
     }
+    if (selectedMatch?.fromChallenges) {
+      clearChallengeLogin();
+      if (selectedMatch.fromEntry) openDialog('challengeEntryDialog');
+      else backFromChallengeEntry();
+      return;
+    }
     selectedMatch = null;
     el('accountDialog').close();
   }
 
-  async function play(mode = 'free', ranked = false, surface, mission = false) {
+  async function play({ mode, ranked, guest, boost }, surface) {
     if (starting || window.TennisSlicePopGame.phase === 'playing') return;
-    if ((mode === 'daily' || mission) && (checkingSession || !requirePlayProfile())) return;
-    if (mode === 'daily' && !online()) { showAccount(t('modeNeedsConnection')); return; }
-    if (player && !profileComplete() && (online() || mode === 'daily')) { showAccount(); return; }
+    if (boost && (checkingSession || !requirePlayProfile())) return;
+    if (boost && !online()) { showAccount(t('modeNeedsConnection')); return; }
+    if (!guest && player && !profileComplete() && online()) { showAccount(); return; }
     // Unlock audio inside the player's gesture, before seed/session requests.
     window.TennisSlicePopGame.prepareAudio?.();
     starting = true;
     renderPlayAvailability();
     try {
-      if (mission || mode === 'daily') {
+      const missionEligible = !guest && profileComplete() && online();
+      if (boost) {
         const owner = player?.id;
         const current = await client.getPlayer();
         if (!online()) throw new LocalisedError('modeNeedsConnection');
@@ -367,46 +359,39 @@
           return;
         }
       }
+      if (boost && availableBoost(player.id) !== boost) { showExpiredBoost(); return; }
       let seed = window.TennisSlicePopGame.createSeed();
       let session = null;
-      let day;
-      if (ranked && client.rankedPlayAvailable && profileComplete() && online()) {
+      if (mode === 'free' && ranked && !guest && !boost && client.rankedPlayAvailable && profileComplete() && online()) {
         const owner = player.id;
         const court = surface ?? window.TennisSlicePopCourt.surface;
         try {
           const reservation = await client.startMatch(court, owner, mode);
           if (owner === player?.id && typeof reservation?.session_id === 'string' &&
               reservation.rules_version === globalThis.TennisSlicePopRankedReplay.VERSION &&
-              Number.isInteger(reservation.seed) && reservation.seed >= 0 && reservation.seed <= 0xFFFFFFFF &&
-              (mode !== 'daily' || /^\d{4}-\d{2}-\d{2}$/.test(reservation.day))) {
+              Number.isInteger(reservation.seed) && reservation.seed >= 0 && reservation.seed <= 0xFFFFFFFF) {
             session = { id: reservation.session_id, owner };
             seed = reservation.seed;
-            day = reservation.day;
           }
         } catch (_) {
           // A failed reservation still allows practice.
         }
       }
-      if (!session && mode === 'daily') {
-        // Fetch again at play time so a lobby left open across midnight stays current.
-        const challenge = client.available && online()
-          ? await client.getDailyChallenge() : await core.practiceChallenge();
-        seed = challenge.seed;
-        day = challenge.day;
-        if (!requirePlayProfile()) return;
-        if (!online()) throw new LocalisedError('modeNeedsConnection');
-      }
       activeMatch = session;
       localOnly = !session && mode === 'free' && (!online() || (ranked && client.rankedPlayAvailable));
-      lastPlay = { mode, ranked, surface: mission ? selectedMatch?.surface : undefined, mission };
+      lastPlay = { mode, ranked, guest, boost };
       selectedMatch = null;
       closeDialogs();
-      const options = { mode, seed, missionEligible: profileComplete() && online() };
+      const options = { mode, seed, missionEligible };
+      if (guest) options.guest = true;
+      if (boost) options.boost = boost;
       if (!online() && !session) options.streakEligible = false;
       if (session) options.ranked = true;
-      if (day) options.day = day;
       if (surface) window.TennisSlicePopCourt.select(surface);
-      return window.TennisSlicePopGame.start(options) !== false;
+      const started = (await window.TennisSlicePopGame.start(options)) !== false;
+      if (started && boost) selectedReward = null;
+      if (!started && boost) showExpiredBoost();
+      return started;
     } catch (error) {
       showAccount(errorText(error));
     } finally {
@@ -470,6 +455,7 @@
 
   window.addEventListener('slice-pop:round-abandoned', () => { activeMatch = null; });
   window.addEventListener('slice-pop:round-ended', event => {
+    resultBoost = event.detail.boosted ? { id: event.detail.boostId, expiresAt: event.detail.boostExpiresAt } : null;
     el('retrySubmitBtn').classList.add('hidden');
     if (activeMatch && Array.isArray(event.detail.rankedInputs)) {
       const { id: sessionId, owner } = activeMatch;
@@ -485,36 +471,200 @@
       activeMatch = null;
       submitPending();
     } else {
-      const label = event.detail.mode === 'daily' ? 'dailyPracticeResult' : localOnly ? 'freeLocalResult' : 'freeResult';
+      const label = event.detail.boosted ? 'boostedPlay' : event.detail.mode === 'daily' ? 'dailyPracticeResult' : localOnly ? 'freeLocalResult' : 'freeResult';
       el('submissionStatus').textContent = `${t(label)} · ${Math.round(event.detail.duration_ms / 1000)}s.`;
     }
     renderResultAction();
   });
   window.TennisSlicePopLobby = Object.freeze({
-    get canPlayDaily() { return profileComplete(); },
     play: () => chooseMatch('free', true),
-    replay: () => chooseMatch(lastPlay.mode, lastPlay.ranked, lastPlay.surface, lastPlay.mission),
+    replay: () => chooseMatch(lastPlay.mode, lastPlay.ranked, lastPlay),
     cancelCourtSelection() {
+      const fromChallenges = selectedMatch?.fromChallenges;
       selectedMatch = null;
       window.TennisSlicePopCourt.showLobby();
-    },
-    selectCourt(surface) {
-      if (selectedMatch && (!selectedMatch.surface || selectedMatch.surface === surface)) {
-        return play(selectedMatch.mode, selectedMatch.ranked, surface, selectedMatch.mission);
+      if (fromChallenges) {
+        openDialog('dailyChallengesDialog');
+        renderObjectiveBoard();
       }
     },
+    selectCourt: surface => selectedMatch && play(selectedMatch, surface),
   });
+  function showExpiredBoost() {
+    selectedMatch = null;
+    window.TennisSlicePopCourt.showLobby();
+    objectiveNotice = 'boostExpired';
+    openDialog('dailyChallengesDialog');
+    renderObjectiveBoard();
+  }
+  function challengeMatch() {
+    return { mode: 'free', ranked: true, fromChallenges: true };
+  }
+  function readChallengeLogin() {
+    try {
+      const request = JSON.parse(localStorage.getItem(challengeLoginKey));
+      return request?.expiresAt > Date.now() && ['free', 'daily'].includes(request.mode);
+    } catch (_) {}
+    return false;
+  }
+  function clearChallengeLogin() {
+    try { localStorage.removeItem(challengeLoginKey); } catch (_) {}
+  }
+  async function chooseChallengePlay() {
+    if (checkingSession || checkingChallengeEntry || starting) return;
+    checkingChallengeEntry = true;
+    renderPlayAvailability();
+    try {
+      const verified = online() && await refreshPlayer();
+      if (!el('dailyChallengesDialog').open) return;
+      selectedMatch = challengeMatch();
+      if (!verified || !player) openDialog('challengeEntryDialog');
+      else if (!profileComplete()) showAccount();
+      else showMatchCourts();
+    } finally {
+      checkingChallengeEntry = false;
+      renderPlayAvailability();
+    }
+  }
+  function boostLabel(id) {
+    const boost = progress.boosts[id];
+    return t(boost.key, { n: boost.amount });
+  }
+  function availableBoost(owner, state = progress.objectives(owner)) {
+    if (state.boost) return state.boost.id;
+    return selectedReward?.owner === owner && state.balance >= progress.boostCost ? selectedReward.id : null;
+  }
+  const nextSecond = remaining => remaining % 1000 || 1000;
+  function paintBoostClock(node, remaining) {
+    const seconds = Math.max(0, Math.ceil(remaining / 1000));
+    const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
+    const time = minutes + ':' + String(seconds % 60).padStart(2, '0');
+    if (node.textContent !== time) node.textContent = time;
+    node.setAttribute('aria-label', t('boostCountdown', { time }));
+  }
+  function renderResultBoost() {
+    clearTimeout(resultBoostTimer);
+    const node = el('resultBoost');
+    node.hidden = !resultBoost;
+    if (!resultBoost) return;
+    const remaining = resultBoost.expiresAt - Date.now();
+    const boost = boostLabel(resultBoost.id);
+    el('resultBoostLabel').textContent = t(remaining > 0 ? 'boostResult' : 'boostResultExpired', { boost });
+    const clock = el('resultBoostClock');
+    clock.hidden = remaining <= 0;
+    if (remaining > 0) paintBoostClock(clock, remaining);
+    if (remaining > 0 && !el('endScreen').classList.contains('hidden')) {
+      resultBoostTimer = setTimeout(() => {
+        if (!el('endScreen').classList.contains('hidden')) renderResultBoost();
+      }, nextSecond(remaining));
+    }
+  }
+  function updateRewardClock(boost) {
+    const remaining = boost.expiresAt - Date.now();
+    if (remaining <= 0) { renderObjectiveBoard(); return; }
+    paintBoostClock(el('boostActiveClock'), remaining);
+    if (el('dailyChallengesDialog').open && el('objectiveRewards').open) {
+      boostExpiryTimer = setTimeout(() => updateRewardClock(boost), nextSecond(remaining));
+    }
+  }
+  function renderObjectiveBoard() {
+    clearTimeout(boostExpiryTimer);
+    const owner = profileComplete() ? player.id : null;
+    const state = progress.objectives(owner, objectivePeriod);
+    const { entries, balance, boost } = state;
+    const readyBoost = availableBoost(owner, state);
+    for (const button of document.querySelectorAll('[data-objective-period]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.objectivePeriod === objectivePeriod));
+    }
+    const rows = entries.map(({ label, criterion, target, progress: current, points }) => {
+      const item = document.createElement('li');
+      const name = document.createElement('span');
+      const detail = document.createElement('small');
+      const award = document.createElement('strong');
+      name.textContent = t(label, { n: criterion });
+      detail.textContent = current === target ? t('objectiveDone') : t('objectiveProgress', { current, target });
+      award.className = 'objective-points';
+      award.textContent = t('objectiveAward', { n: points });
+      item.toggleAttribute('data-completed', current === target);
+      item.append(name, detail, award);
+      return item;
+    });
+    el('objectiveList').replaceChildren(...rows);
+    el('objectiveSummary').textContent = t('objectiveProgress', {
+      current: entries.filter(entry => entry.progress === entry.target).length, target: entries.length,
+    });
+    el('objectiveBalance').textContent = new Intl.NumberFormat(i18n.language).format(balance);
+    el('objectiveRewards').classList.toggle('hidden', !owner);
+    el('rewardCost').textContent = t('rewardCost', { cost: tn('objectiveBalance', progress.boostCost) });
+    el('rewardStart').textContent = t('rewardStart', { minutes: progress.boostMinutes });
+    for (const button of document.querySelectorAll('[data-boost]')) {
+      button.textContent = boostLabel(button.dataset.boost);
+      button.setAttribute('aria-pressed', String(button.dataset.boost === readyBoost));
+      button.disabled = !owner || !online() || Boolean(boost) || balance < progress.boostCost;
+    }
+    el('boostActive').hidden = !boost;
+    if (boost) {
+      el('boostActiveLabel').textContent = boostLabel(boost.id);
+      updateRewardClock(boost);
+    }
+    el('boostedPlayBtn').classList.toggle('hidden', !owner || !readyBoost || !online());
+    el('objectiveNotice').textContent = objectiveNotice ? t(objectiveNotice) : '';
+  }
   el('rankingBtn').addEventListener('click', () => showRankings(true));
-  el('dailyChallengesBtn').addEventListener('click', () => openDialog('dailyChallengesDialog'));
+  el('dailyChallengesBtn').addEventListener('click', () => {
+    objectivePeriod = 'day';
+    objectiveNotice = '';
+    openDialog('dailyChallengesDialog');
+    renderObjectiveBoard();
+  });
+  el('dailyChallengesDialog').addEventListener('close', () => clearTimeout(boostExpiryTimer));
+  el('objectiveRewards').addEventListener('toggle', () => {
+    if (el('dailyChallengesDialog').open) renderObjectiveBoard();
+  });
+  for (const button of document.querySelectorAll('[data-objective-period]')) {
+    button.addEventListener('click', () => { objectivePeriod = button.dataset.objectivePeriod; renderObjectiveBoard(); });
+  }
+  for (const button of document.querySelectorAll('[data-boost]')) {
+    button.addEventListener('click', () => {
+      if (button.disabled || !online() || !profileComplete() || !player.id) return;
+      selectedReward = { owner: player.id, id: button.dataset.boost };
+      objectiveNotice = '';
+      renderObjectiveBoard();
+    });
+  }
+  el('boostedPlayBtn').addEventListener('click', () => {
+    const boost = availableBoost(player?.id);
+    if (boost) chooseMatch('free', false, { boost });
+    else showExpiredBoost();
+  });
   el('accountBtn').addEventListener('click', () => showAccount());
   el('accountBackBtn').addEventListener('click', backFromAccount);
-  el('dailyPlayBtn').addEventListener('click', () => {
-    if (!checkingSession && (dailyReady || !profileComplete())) chooseMatch('daily', true);
+  el('lobbyMissionBtn').addEventListener('click', chooseChallengePlay);
+  el('courtEntryLoginBtn').addEventListener('click', () => {
+    if (!selectedMatch || !online() || !client.authAvailable) return;
+    selectedMatch.fromEntry = true;
+    try {
+      localStorage.setItem(challengeLoginKey, JSON.stringify({
+        mode: selectedMatch.mode, expiresAt: Date.now() + challengeLoginLifetime,
+      }));
+    } catch (_) {}
+    setAuthMode('login');
+    showAccount();
   });
-  el('lobbyMissionBtn').addEventListener('click', () => {
-    if (checkingSession || starting) return;
-    const { mode, surface } = window.TennisSlicePopProgress.status();
-    chooseMatch(mode, false, surface, true);
+  el('courtEntryGuestBtn').addEventListener('click', () => {
+    if (!selectedMatch) return;
+    selectedMatch = { ...challengeMatch(), guest: true, ranked: false };
+    showMatchCourts();
+  });
+  function backFromChallengeEntry() {
+    selectedMatch = null;
+    openDialog('dailyChallengesDialog');
+    renderObjectiveBoard();
+  }
+  el('challengeEntryBackBtn').addEventListener('click', backFromChallengeEntry);
+  el('challengeEntryDialog').addEventListener('cancel', event => {
+    event.preventDefault();
+    backFromChallengeEntry();
   });
   renderPlayAvailability();
   el('rankingRefreshBtn').addEventListener('click', loadLeaderboard);
@@ -668,6 +818,7 @@
         const owner = player.id;
         await client.deleteAccount('APAGAR');
         if (owner) {
+          await progress.clearObjectives(owner);
           recoverPending(owner);
           for (const [key, pending] of pendingResults) {
             if (pending.owner !== owner) continue;
@@ -695,7 +846,6 @@
   window.addEventListener('slice-pop:language-changed', () => {
     renderPlayer();
     countryPicker.localise(i18n.language);
-    refreshDaily();
   });
   window.addEventListener('slice-pop:auth-changed', async () => {
     await refreshPlayer();
@@ -703,17 +853,19 @@
   });
   window.addEventListener('online', async () => {
     await refreshPlayer();
-    refreshDaily();
     if (el('rankingDialog').open) loadLeaderboard();
   });
   window.addEventListener('offline', () => {
     renderPlayer();
-    refreshDaily();
     if (el('rankingDialog').open) loadLeaderboard();
+  });
+  window.addEventListener('storage', () => {
+    if (el('dailyChallengesDialog').open) renderObjectiveBoard();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (core.lisbonDay() !== displayedDay) refreshDaily();
+    if (!el('endScreen').classList.contains('hidden')) renderResultBoost();
+    if (el('dailyChallengesDialog').open) renderObjectiveBoard();
     submitPending();
   });
   countryPicker.localise(i18n.language);
@@ -723,5 +875,4 @@
     details.textContent = t('replayPrivacy');
   }
   refreshPlayer();
-  refreshDaily();
 })();
