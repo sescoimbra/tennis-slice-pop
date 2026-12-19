@@ -203,7 +203,7 @@ const Music = {
     if (this.loading) return this.loading;
     this.loading = (async () => {
       try {
-        const response = await fetch('assets/hard-court-ambience.wav');
+        const response = await fetch('assets/training-ambience.wav');
         if (!response.ok) return null;
         this.buffer = await Sfx.ctx.decodeAudioData(await response.arrayBuffer());
         return this.buffer;
